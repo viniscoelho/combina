@@ -1,6 +1,6 @@
-# Combina v3.0
+# Combina
 
-Um projeto em parceria com meu pai para gerar e gerenciar jogos de loteria brasileira. As versões anteriores (v1 em Java, v2 em JS puro) não foram versionadas. A v3 introduz uma API REST, persistência em PostgreSQL e uma interface web.
+Um projeto em parceria com meu pai para gerar e gerenciar jogos de loteria brasileira. As versões anteriores (v1 em Java, v2 em JS puro) não foram versionadas e o código se perdeu. A v3, aqui presente, introduz uma API REST, persistência em PostgreSQL e uma interface web.
 
 ## O que o projeto faz
 
