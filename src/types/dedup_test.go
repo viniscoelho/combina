@@ -91,8 +91,8 @@ func TestGenerator_NeverProducesSubsetOfExisting(t *testing.T) {
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	rgg := NewGameGenerator(input, existing)
-	lotto, err := rgg.GenerateLottoCombination()
+	gen := NewGameGenerator(input, existing)
+	lotto, err := gen.GenerateLottoCombination()
 	r.NoError(err)
 
 	super := map[int]bool{}

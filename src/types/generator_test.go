@@ -33,8 +33,8 @@ func TestGenerateValidGame_Favored_NoRepeatedNumbers(t *testing.T) {
 
 	for i := 0; i < maxRepetitions; i++ {
 		counter := make(map[int]bool)
-		rgg := NewGameGenerator(input, nil)
-		game, err := rgg.GenerateValidGame()
+		gen := NewGameGenerator(input, nil)
+		game, err := gen.GenerateValidGame()
 		r.NoError(err)
 
 		for _, num := range game {
@@ -58,8 +58,8 @@ func TestGenerateLottoCombination_Favored(t *testing.T) {
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	rgg := NewGameGenerator(input, nil)
-	lotto, err := rgg.GenerateLottoCombination()
+	gen := NewGameGenerator(input, nil)
+	lotto, err := gen.GenerateLottoCombination()
 	r.NoError(err)
 	r.Equal(*dto.NumGames, lotto.Numbers.Rows)
 	r.Equal(*dto.NumEachGame, lotto.Numbers.Columns)
@@ -117,8 +117,8 @@ func TestGenerateLottoCombination_Favored_PossibleEntries(t *testing.T) {
 			input, err := NewLottoInput(dto)
 			r.NoError(err)
 
-			rgg := NewGameGenerator(input, nil)
-			lotto, err := rgg.GenerateLottoCombination()
+			gen := NewGameGenerator(input, nil)
+			lotto, err := gen.GenerateLottoCombination()
 			r.NoError(err)
 			ans, err := evaluateCombination(lotto, tc.result)
 			r.NoError(err)
@@ -203,8 +203,8 @@ func TestGenerateValidGame_NoRepeatedNumbers(t *testing.T) {
 
 	for i := 0; i < maxRepetitions; i++ {
 		counter := make(map[int]bool)
-		rgg := NewGameGenerator(input, nil)
-		game, err := rgg.GenerateValidGame()
+		gen := NewGameGenerator(input, nil)
+		game, err := gen.GenerateValidGame()
 		r.NoError(err)
 
 		for _, num := range game {
@@ -228,8 +228,8 @@ func TestGenerateLottoCombination(t *testing.T) {
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	rgg := NewGameGenerator(input, nil)
-	lotto, err := rgg.GenerateLottoCombination()
+	gen := NewGameGenerator(input, nil)
+	lotto, err := gen.GenerateLottoCombination()
 	r.NoError(err)
 	r.Equal(*dto.NumGames, lotto.Numbers.Rows)
 	r.Equal(*dto.NumEachGame, lotto.Numbers.Columns)
@@ -277,8 +277,8 @@ func TestGenerateLottoCombination_PossibleEntries(t *testing.T) {
 			input, err := NewLottoInput(dto)
 			r.NoError(err)
 
-			rgg := NewGameGenerator(input, nil)
-			lotto, err := rgg.GenerateLottoCombination()
+			gen := NewGameGenerator(input, nil)
+			lotto, err := gen.GenerateLottoCombination()
 			r.NoError(err)
 			ans, err := evaluateCombination(lotto, tc.result)
 			r.NoError(err)

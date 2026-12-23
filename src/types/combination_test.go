@@ -15,8 +15,8 @@ func TestNeutral_GenerateCombination_CorrectLength(t *testing.T) {
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	rgg := NewGameGenerator(input, nil)
-	combo := rgg.GenerateCombination()
+	gen := NewGameGenerator(input, nil)
+	combo := gen.GenerateCombination()
 	r.NotNil(combo)
 
 	need := input.NumEachGame - len(input.FixedNumbers)
@@ -30,20 +30,20 @@ func TestNeutral_GenerateCombination_ReturnsNilWhenPoolTooSmall(t *testing.T) {
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	rgg := NewGameGenerator(input, nil)
+	gen := NewGameGenerator(input, nil)
 
 	// need = 13 - 4 = 9; zero out all but 8 entries so pool < need
 	need := input.NumEachGame - len(input.FixedNumbers)
 	zeroed := 0
-	for k := range rgg.repeated {
-		if len(rgg.repeated)-zeroed <= need-1 {
+	for k := range gen.repeated {
+		if len(gen.repeated)-zeroed <= need-1 {
 			break
 		}
-		rgg.repeated[k] = 0
+		gen.repeated[k] = 0
 		zeroed++
 	}
 
-	combo := rgg.GenerateCombination()
+	combo := gen.GenerateCombination()
 	r.Nil(combo)
 }
 
@@ -55,8 +55,8 @@ func TestNeutral_GenerateCombination_AllDistinct(t *testing.T) {
 	r.NoError(err)
 
 	for i := 0; i < 500; i++ {
-		rgg := NewGameGenerator(input, nil)
-		combo := rgg.GenerateCombination()
+		gen := NewGameGenerator(input, nil)
+		combo := gen.GenerateCombination()
 		r.NotNil(combo)
 
 		seen := make(map[int]bool, len(combo))
@@ -76,8 +76,8 @@ func TestWeighted_GenerateCombination_CorrectLength(t *testing.T) {
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	fy := NewGameGenerator(input, nil)
-	combo := fy.GenerateCombination()
+	gen := NewGameGenerator(input, nil)
+	combo := gen.GenerateCombination()
 	r.NotNil(combo)
 
 	need := input.NumEachGame - len(input.FixedNumbers)
@@ -91,20 +91,20 @@ func TestWeighted_GenerateCombination_ReturnsNilWhenPoolTooSmall(t *testing.T) {
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	fy := NewGameGenerator(input, nil)
+	gen := NewGameGenerator(input, nil)
 
 	// need = 13 - 4 = 9; zero out all but 8 entries so pool < need
 	need := input.NumEachGame - len(input.FixedNumbers)
 	zeroed := 0
-	for k := range fy.repeated {
-		if len(fy.repeated)-zeroed <= need-1 {
+	for k := range gen.repeated {
+		if len(gen.repeated)-zeroed <= need-1 {
 			break
 		}
-		fy.repeated[k] = 0
+		gen.repeated[k] = 0
 		zeroed++
 	}
 
-	combo := fy.GenerateCombination()
+	combo := gen.GenerateCombination()
 	r.Nil(combo)
 }
 
@@ -116,8 +116,8 @@ func TestWeighted_GenerateCombination_AllDistinct(t *testing.T) {
 	r.NoError(err)
 
 	for i := 0; i < 500; i++ {
-		fy := NewGameGenerator(input, nil)
-		combo := fy.GenerateCombination()
+		gen := NewGameGenerator(input, nil)
+		combo := gen.GenerateCombination()
 		r.NotNil(combo)
 
 		seen := make(map[int]bool, len(combo))
@@ -138,8 +138,8 @@ func TestWeighted_GenerateCombination_FavoredAppearsMoreThanNeutral(t *testing.T
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	fy := NewGameGenerator(input, nil)
-	lotto, err := fy.GenerateLottoCombination()
+	gen := NewGameGenerator(input, nil)
+	lotto, err := gen.GenerateLottoCombination()
 	r.NoError(err)
 
 	freq := map[int]int{}
@@ -188,8 +188,8 @@ func TestWeighted_GenerateCombination_NeutralNumbersEvenDistribution(t *testing.
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	fy := NewGameGenerator(input, nil)
-	lotto, err := fy.GenerateLottoCombination()
+	gen := NewGameGenerator(input, nil)
+	lotto, err := gen.GenerateLottoCombination()
 	r.NoError(err)
 
 	freq := map[int]int{}
