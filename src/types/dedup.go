@@ -1,86 +1,79 @@
 package types
 
-import (
-	"fmt"
-	"sort"
-)
+// gameKey is a game encoded as a bitmask: bit n is set when number n is in the
+// game. Every game range lies within [0, 127] (see TestGames_FitInGameKey), so
+// two words are enough. The encoding ignores order, which makes it usable both
+// as a map key for exact matches and for subset tests with plain bit ops.
+type gameKey [2]uint64
+
+func newGameKey(nums []int) gameKey {
+	var k gameKey
+	for _, n := range nums {
+		k[n/64] |= 1 << (n % 64)
+	}
+	return k
+}
+
+// subsetOf reports whether every number in k is also in other.
+func (k gameKey) subsetOf(other gameKey) bool {
+	return k[0]&^other[0] == 0 && k[1]&^other[1] == 0
+}
 
 // dedupIndex rejects a newly generated game when it duplicates or is fully
 // contained in a previously seen game. It is shared by every generator.
 //
 // Two checks run, cheapest first:
 //
-//   - exact match against games of the SAME size, via a string-hash map (O(1));
+//   - exact match against games of the SAME size, via a map lookup (O(1));
 //   - subset match against games that are STRICTLY LONGER than the game being
 //     generated (a shorter existing game can never contain the new one).
 //
-// A game longer than the one being produced is only relevant as a potential
-// superset, so its numbers are pre-loaded into a set once at construction and
-// the per-candidate check is a plain membership test — no map rebuilding per
-// generated game.
+// Games must not contain repeated numbers, since the bitmask would collapse
+// them; generated games never do and seeded games are validated beforehand.
 type dedupIndex struct {
-	generated   map[string]bool
-	supersets   []map[int]bool
+	generated   map[gameKey]bool
+	supersets   []gameKey
 	numEachGame int
 }
 
 // newDedupIndex seeds the index from the existing games. Games equal in length
-// to numEachGame are hashed for exact-match rejection; games longer than
-// numEachGame are stored as membership sets for subset rejection. Shorter games
-// are ignored because a new game can never be a subset of a smaller set.
+// to numEachGame are stored for exact-match rejection; games longer than
+// numEachGame are stored for subset rejection. Shorter games are ignored
+// because a new game can never be a subset of a smaller set.
 func newDedupIndex(existing [][]int, numEachGame int) *dedupIndex {
 	di := &dedupIndex{
-		generated:   make(map[string]bool),
+		generated:   make(map[gameKey]bool),
 		numEachGame: numEachGame,
 	}
 
 	for _, game := range existing {
-		if len(game) == numEachGame {
-			g := make([]int, len(game))
-			copy(g, game)
-			sort.Ints(g)
-			di.generated[fmt.Sprintf("%+v", g)] = true
-			continue
-		}
-		if len(game) > numEachGame {
-			set := make(map[int]bool, len(game))
-			for _, num := range game {
-				set[num] = true
-			}
-			di.supersets = append(di.supersets, set)
+		switch {
+		case len(game) == numEachGame:
+			di.generated[newGameKey(game)] = true
+		case len(game) > numEachGame:
+			di.supersets = append(di.supersets, newGameKey(game))
 		}
 	}
 
 	return di
 }
 
-// isDuplicate reports whether sorted is either an exact duplicate of a
-// same-size game or a subset of a longer game. sorted must already be sorted
-// ascending and have length numEachGame.
-func (di *dedupIndex) isDuplicate(sorted []int) bool {
-	if di.generated[fmt.Sprintf("%+v", sorted)] {
+// isDuplicate reports whether game is either an exact duplicate of a
+// same-size game or a subset of a longer game.
+func (di *dedupIndex) isDuplicate(game []int) bool {
+	k := newGameKey(game)
+	if di.generated[k] {
 		return true
 	}
-	for _, set := range di.supersets {
-		if isSubset(sorted, set) {
+	for _, super := range di.supersets {
+		if k.subsetOf(super) {
 			return true
 		}
 	}
 	return false
 }
 
-// record marks sorted as generated so future candidates are rejected against
-// it. sorted must already be sorted ascending.
-func (di *dedupIndex) record(sorted []int) {
-	di.generated[fmt.Sprintf("%+v", sorted)] = true
-}
-
-// isSubset reports whether every number in candidate is present in set.
-func isSubset(candidate []int, set map[int]bool) bool {
-	for _, num := range candidate {
-		if !set[num] {
-			return false
-		}
-	}
-	return true
+// record marks game as generated so future candidates are rejected against it.
+func (di *dedupIndex) record(game []int) {
+	di.generated[newGameKey(game)] = true
 }

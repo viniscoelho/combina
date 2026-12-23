@@ -65,13 +65,26 @@ func TestDedupIndex_MixedExistingSizes(t *testing.T) {
 	r.False(di.isDuplicate([]int{4, 5, 8}), "not fully contained anywhere")
 }
 
-func TestIsSubset(t *testing.T) {
+func TestGameKey_SubsetOf(t *testing.T) {
 	r := require.New(t)
 
-	set := map[int]bool{1: true, 2: true, 3: true, 4: true}
-	r.True(isSubset([]int{1, 2, 3}, set))
-	r.True(isSubset([]int{4}, set))
-	r.False(isSubset([]int{1, 5}, set))
+	set := newGameKey([]int{1, 2, 3, 4, 99})
+	r.True(newGameKey([]int{1, 2, 3}).subsetOf(set))
+	r.True(newGameKey([]int{4, 99}).subsetOf(set))
+	r.False(newGameKey([]int{1, 5}).subsetOf(set))
+	r.False(newGameKey([]int{0}).subsetOf(set))
+	r.False(newGameKey([]int{98}).subsetOf(set))
+}
+
+func TestGameKey_IgnoresOrder(t *testing.T) {
+	require.Equal(t, newGameKey([]int{3, 64, 1}), newGameKey([]int{1, 3, 64}))
+}
+
+func TestGames_FitInGameKey(t *testing.T) {
+	for name, r := range Games {
+		require.GreaterOrEqual(t, r.Min, 0, name)
+		require.Less(t, r.Max, 128, name)
+	}
 }
 
 // TestGenerator_NeverProducesSubsetOfExisting exercises the full generator path
@@ -95,12 +108,9 @@ func TestGenerator_NeverProducesSubsetOfExisting(t *testing.T) {
 	lotto, err := gen.GenerateLottoCombination()
 	r.NoError(err)
 
-	super := map[int]bool{}
-	for _, n := range existing[0] {
-		super[n] = true
-	}
+	super := newGameKey(existing[0])
 	for _, game := range lotto.Numbers.Combination {
-		r.False(isSubset(game, super), "generated game must not be a subset of existing longer game: %+v", game)
+		r.False(newGameKey(game).subsetOf(super), "generated game must not be a subset of existing longer game: %+v", game)
 	}
 }
 
