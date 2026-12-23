@@ -213,6 +213,12 @@ func TestValidateIntersection(t *testing.T) {
 		{"only fixed and favored no overlap", []int{1, 2, 3}, nil, []int{4, 5, 6}, nil, false},
 		{"only favored and disfavored no overlap", nil, nil, []int{1, 2}, []int{3, 4}, false},
 		{"only excluded no error", nil, []int{10, 20}, nil, nil, false},
+
+		// repeats inside a single list
+		{"fixed repeated", []int{7, 7}, nil, nil, nil, true},
+		{"excluded repeated", nil, []int{3, 3}, nil, nil, true},
+		{"favored repeated", nil, nil, []int{1, 2, 1}, nil, true},
+		{"disfavored repeated", nil, nil, nil, []int{9, 9}, true},
 	}
 
 	for _, tc := range cases {

@@ -74,30 +74,30 @@ func isValidNumGames(numGames int64, available, need int) bool {
 	return numGames <= nCr
 }
 
-// validateWeightedIntersection ensures no number appears in more than one of
-// the four classification lists: fixed, excluded, favored, disfavored.
+// validateWeightedIntersection ensures every number appears at most once
+// across the four classification lists (fixed, excluded, favored, disfavored),
+// rejecting both repeats inside one list and overlaps between lists.
 func validateWeightedIntersection(fixed, excluded, favored, disfavored []int) error {
 	seen := make(map[int]string, len(fixed)+len(excluded)+len(favored)+len(disfavored))
-	for _, n := range fixed {
-		seen[n] = "fixed"
+	lists := []struct {
+		name    string
+		numbers []int
+	}{
+		{"fixed", fixed},
+		{"excluded", excluded},
+		{"favored", favored},
+		{"disfavored", disfavored},
 	}
-	for _, n := range excluded {
-		if l, ok := seen[n]; ok {
-			return InvalidDTOError{Message: fmt.Sprintf("number %d appears in both excluded and %s", n, l)}
+	for _, list := range lists {
+		for _, n := range list.numbers {
+			if l, ok := seen[n]; ok {
+				if l == list.name {
+					return InvalidDTOError{Message: fmt.Sprintf("number %d appears more than once in %s", n, l)}
+				}
+				return InvalidDTOError{Message: fmt.Sprintf("number %d appears in both %s and %s", n, list.name, l)}
+			}
+			seen[n] = list.name
 		}
-		seen[n] = "excluded"
-	}
-	for _, n := range favored {
-		if l, ok := seen[n]; ok {
-			return InvalidDTOError{Message: fmt.Sprintf("number %d appears in both favored and %s", n, l)}
-		}
-		seen[n] = "favored"
-	}
-	for _, n := range disfavored {
-		if l, ok := seen[n]; ok {
-			return InvalidDTOError{Message: fmt.Sprintf("number %d appears in both disfavored and %s", n, l)}
-		}
-		seen[n] = "disfavored"
 	}
 	return nil
 }
@@ -148,6 +148,11 @@ func validateInputDTO(dto LottoInputDTO) error {
 		return InvalidDTOError{Message: "some excluded numbers are invalid -- choose numbers within a valid range"}
 	}
 
+	// Must run before the counts below, which assume every listed number is distinct.
+	if err := validateWeightedIntersection(dto.FixedNumbers, dto.ExcludedNumbers, dto.FavoredNumbers, dto.DisfavoredNumbers); err != nil {
+		return err
+	}
+
 	available := r.Max - r.Min + 1 - len(dto.FixedNumbers) - len(dto.ExcludedNumbers)
 	need := *dto.NumEachGame - len(dto.FixedNumbers)
 	if available < need {
@@ -156,10 +161,6 @@ func validateInputDTO(dto LottoInputDTO) error {
 
 	if !isValidNumGames(int64(*dto.NumGames), available, need) {
 		return InvalidDTOError{Message: "number of games is invalid -- not enough distinct games exist with the given fixed and excluded numbers"}
-	}
-
-	if err := validateWeightedIntersection(dto.FixedNumbers, dto.ExcludedNumbers, dto.FavoredNumbers, dto.DisfavoredNumbers); err != nil {
-		return err
 	}
 
 	return nil
