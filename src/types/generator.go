@@ -232,14 +232,22 @@ func (g *gameGenerator) GenerateValidGame() ([]int, error) {
 	return nil, GenerationExhaustedError{}
 }
 
-// GenerateLottoCombination generates all numGames combinations and packages
+// GenerateLottoCombination generates up to numGames combinations and packages
 // them into a Lotto value with a new UUID and the current timestamp.
+//
+// When no further distinct game can be found the games produced so far are
+// returned, so the result may hold fewer than numGames rows; callers compare
+// Rows with the requested amount. GenerationExhaustedError is returned only
+// when not a single game could be produced.
 func (g *gameGenerator) GenerateLottoCombination() (Lotto, error) {
-	combination := make([][]int, 0)
+	combination := make([][]int, 0, g.numGames)
 	for i := 0; i < g.numGames; i++ {
 		numbers, err := g.GenerateValidGame()
 		if err != nil {
-			return Lotto{}, err
+			if len(combination) == 0 {
+				return Lotto{}, err
+			}
+			break
 		}
 		combination = append(combination, numbers)
 	}
@@ -247,7 +255,7 @@ func (g *gameGenerator) GenerateLottoCombination() (Lotto, error) {
 	id := uuid.New()
 	gc := GameCombo{
 		Combination: combination,
-		Rows:        g.numGames,
+		Rows:        len(combination),
 		Columns:     g.numEachGame,
 	}
 

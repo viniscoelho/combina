@@ -297,8 +297,10 @@
         success: function (data) {
           var all = (data && data.numbers && data.numbers.combination) ? data.numbers.combination : [];
           // Saved order is [imported?][carry][fresh]; the fresh games are the
-          // last numGames entries regardless of the other toggles.
-          var fresh = all.slice(all.length - numGames);
+          // last `generated` entries regardless of the other toggles. It can be
+          // lower than numGames when the input does not allow that many games.
+          var generated = (data && typeof data.generated === 'number') ? data.generated : numGames;
+          var fresh = all.slice(all.length - generated);
 
           generatedGames = carry.concat(fresh);
 
@@ -307,6 +309,10 @@
             msg += ' Jogo salvo com ' + loadedGames.length + ' importado(s) + ' + generatedGames.length + ' gerado(s).';
           } else {
             msg += ' ' + loadedGames.length + ' jogo(s) importado(s) NÃO foram salvos.';
+          }
+          if (generated < numGames) {
+            msg += ' Atenção: só foi possível gerar ' + generated + ' de ' + numGames +
+                   ' jogo(s) com esses dados. Para gerar mais, peça menos jogos ou use menos números fixos, excluídos ou jogos importados.';
           }
           document.getElementById('generateFeedback').innerText = msg;
           renderGamesTable(loadedGames, generatedGames);

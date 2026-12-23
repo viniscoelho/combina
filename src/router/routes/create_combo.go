@@ -86,7 +86,18 @@ func (h createCombo) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("Combination %s successfully created", lotto.ID)
+	log.Printf("Combination %s successfully created with %d of %d games", lotto.ID, lotto.Numbers.Rows, lottoInput.NumGames)
+
+	content, err := json.Marshal(newGenerationResponse(lotto, lottoInput.NumGames, lotto.Numbers.Rows))
+	if err != nil {
+		log.Printf("marshal error: %s", err)
+		rw.WriteHeader(http.StatusInternalServerError)
+		rw.Write([]byte("internal server error"))
+		return
+	}
+
+	rw.Header().Set("Content-Type", "application/json")
 	rw.Header().Add("Location", lotto.ID)
 	rw.WriteHeader(http.StatusCreated)
+	rw.Write(content)
 }

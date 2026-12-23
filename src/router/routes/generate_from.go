@@ -118,6 +118,7 @@ func (h generateFrom) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 
 	// Persisted set = imported (only if save_imported, default true) + carried
 	// (always) + newly generated. Order: imported, carried, generated.
+	generated := len(lotto.Numbers.Combination)
 	saveImported := dto.SaveImported == nil || *dto.SaveImported
 	saved := make([][]int, 0, len(seed)+len(lotto.Numbers.Combination))
 	if saveImported {
@@ -141,9 +142,9 @@ func (h generateFrom) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	log.Printf("generate-from combination %s created", lotto.ID)
+	log.Printf("generate-from combination %s created with %d of %d new games", lotto.ID, generated, lottoInput.NumGames)
 
-	content, err := json.Marshal(lotto)
+	content, err := json.Marshal(newGenerationResponse(lotto, lottoInput.NumGames, generated))
 	if err != nil {
 		log.Printf("marshal error: %s", err)
 		rw.WriteHeader(http.StatusInternalServerError)

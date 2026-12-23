@@ -48,6 +48,11 @@ $(document).ready(function(){
       type: 'post',
       data: formData,
       success: function(data) {
+        if (data && data.generated < data.requested) {
+          showToast('Só foi possível gerar ' + data.generated + ' de ' + data.requested +
+                    ' jogo(s) com esses dados; eles foram salvos. Para gerar mais, peça menos jogos ou use menos números fixos ou excluídos.', 'warning');
+          return;
+        }
         showToast('Jogos gerados e salvos com sucesso!', 'success');
       },
       error: function(xhr) {

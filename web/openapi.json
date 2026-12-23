@@ -54,6 +54,11 @@
             "description": "Created",
             "headers": {
               "Location": { "schema": { "type": "string" }, "description": "ID of the new combination" }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/GenerationResponse" }
+              }
             }
           },
           "400": { "description": "Missing or invalid fields", "content": { "text/plain": { "schema": { "type": "string" } } } },
@@ -189,7 +194,7 @@
             },
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/Lotto" }
+                "schema": { "$ref": "#/components/schemas/GenerationResponse" }
               }
             }
           },
@@ -224,11 +229,25 @@
           "alias": { "type": "string", "example": "meus jogos" }
         }
       },
+      "GenerationResponse": {
+        "description": "Lotto plus how many games were generated. generated is lower than requested when the input does not allow that many distinct games; the games that could be generated are still saved.",
+        "allOf": [
+          { "$ref": "#/components/schemas/Lotto" },
+          {
+            "type": "object",
+            "properties": {
+              "requested": { "type": "integer", "description": "Number of games requested (num_games)" },
+              "generated": { "type": "integer", "description": "Number of new games actually generated" },
+              "warning": { "type": "string", "description": "Present only when generated < requested" }
+            }
+          }
+        ]
+      },
       "LottoInput": {
         "type": "object",
         "required": ["num_games", "num_each", "game_type"],
         "properties": {
-          "num_games": { "type": "integer", "example": 5 },
+          "num_games": { "type": "integer", "minimum": 1, "maximum": 10000, "example": 5 },
           "num_each": { "type": "integer", "example": 15 },
           "fixed_numbers": {
             "type": "array",
@@ -259,7 +278,7 @@
         "required": ["game_type", "num_games", "num_each"],
         "properties": {
           "game_type": { "type": "string", "example": "Lotofacil" },
-          "num_games": { "type": "integer", "example": 3 },
+          "num_games": { "type": "integer", "minimum": 1, "maximum": 10000, "example": 3 },
           "num_each": { "type": "integer", "example": 15 },
           "existing_games": {
             "type": "array",

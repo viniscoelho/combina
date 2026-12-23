@@ -145,3 +145,20 @@ func TestGenerateLottoCombination_FillsWholeSpace(t *testing.T) {
 	r.NoError(err)
 	r.Len(lotto.Numbers.Combination, numGames)
 }
+
+func TestGenerateLottoCombination_ReturnsPartialWhenSpaceRunsOut(t *testing.T) {
+	r := require.New(t)
+
+	// Numbers 9..25 allow C(17,15)=136 games. The seeded 16-number game holds
+	// C(16,15)=16 of them, so only 120 can still be generated.
+	numGames, numEach, gameType := 136, 15, "Lotofacil"
+	excluded := []int{1, 2, 3, 4, 5, 6, 7, 8}
+	input, err := NewLottoInput(LottoInputDTO{NumGames: &numGames, NumEachGame: &numEach, GameType: &gameType, ExcludedNumbers: excluded})
+	r.NoError(err)
+
+	existing := [][]int{{9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24}}
+	lotto, err := NewGameGenerator(input, existing).GenerateLottoCombination()
+	r.NoError(err)
+	r.Len(lotto.Numbers.Combination, 120)
+	r.Equal(120, lotto.Numbers.Rows)
+}
