@@ -15,7 +15,5 @@ type LottoCombinator interface {
 }
 
 type GameGenerator interface {
-	GenerateCombination() []int
-	GenerateValidGame() ([]int, error)
 	GenerateLottoCombination() (Lotto, error)
 }
