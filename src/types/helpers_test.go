@@ -1,12 +1,24 @@
 package types
 
 import (
+	"math/rand"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
 const maxRepetitions = 100000
+
+func testRand() *rand.Rand {
+	return rand.New(rand.NewSource(1))
+}
+
+func mustNewGenerator(tb testing.TB, input LottoInput, existing [][]int) *gameGenerator {
+	tb.Helper()
+	g, err := NewGameGenerator(input, existing)
+	require.NoError(tb, err)
+	return g
+}
 
 func newLottoInputDTO(numGames, numEachGame int, fixedNumbers, favoredNumbers []int, gameType string) LottoInputDTO {
 	dto := LottoInputDTO{
@@ -45,7 +57,7 @@ func TestWeightedSample_CorrectCountAndDistinct(t *testing.T) {
 	weights := []int{1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
 
 	for i := 0; i < 200; i++ {
-		result := weightedSample(candidates, weights, 5)
+		result := weightedSample(testRand(), candidates, weights, 5)
 		r.Equal(5, len(result))
 		seen := map[int]bool{}
 		for _, n := range result {
@@ -65,7 +77,7 @@ func TestWeightedSample_HigherWeightPickedMoreOften(t *testing.T) {
 	count1 := 0
 	trials := 1000
 	for i := 0; i < trials; i++ {
-		result := weightedSample(candidates, weights, 1)
+		result := weightedSample(testRand(), candidates, weights, 1)
 		if result[0] == 1 {
 			count1++
 		}
@@ -85,7 +97,7 @@ func TestWeightedSample_WeightsFollowSwappedCandidates(t *testing.T) {
 	heavyPair := 0
 	trials := 1000
 	for i := 0; i < trials; i++ {
-		result := weightedSample(candidates, weights, 2)
+		result := weightedSample(testRand(), candidates, weights, 2)
 		seen := map[int]bool{result[0]: true, result[1]: true}
 		if seen[3] && seen[4] {
 			heavyPair++

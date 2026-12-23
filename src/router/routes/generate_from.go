@@ -101,7 +101,13 @@ func (h generateFrom) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	seed = append(seed, dto.ExistingGames...)
 	seed = append(seed, dto.CarryGames...)
 
-	gen := types.NewGameGenerator(lottoInput, seed)
+	gen, err := types.NewGameGenerator(lottoInput, seed)
+	if err != nil {
+		log.Printf("validation error: %s", err)
+		rw.WriteHeader(http.StatusBadRequest)
+		rw.Write([]byte(err.Error()))
+		return
+	}
 	lotto, err := gen.GenerateLottoCombination()
 	if err != nil {
 		log.Printf("generation error: %s", err)

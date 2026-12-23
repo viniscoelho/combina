@@ -123,57 +123,67 @@ func validateInputDTO(dto LottoInputDTO) error {
 	if dto.NumGames == nil || dto.NumEachGame == nil || dto.GameType == nil {
 		return MissingFieldsError{}
 	}
+	return validateInput(LottoInput{
+		NumGames:          *dto.NumGames,
+		NumEachGame:       *dto.NumEachGame,
+		FixedNumbers:      dto.FixedNumbers,
+		FavoredNumbers:    dto.FavoredNumbers,
+		DisfavoredNumbers: dto.DisfavoredNumbers,
+		ExcludedNumbers:   dto.ExcludedNumbers,
+		GameType:          *dto.GameType,
+	})
+}
 
-	if _, ok := Games[*dto.GameType]; !ok {
+func validateInput(in LottoInput) error {
+	r, ok := Games[in.GameType]
+	if !ok {
 		return InvalidDTOError{Message: "invalid game type"}
 	}
 
-	if *dto.NumGames <= 0 {
+	if in.NumGames <= 0 {
 		return InvalidDTOError{Message: "number of games should be greater than zero"}
 	}
 
-	if *dto.NumGames > MaxNumGames {
+	if in.NumGames > MaxNumGames {
 		return InvalidDTOError{Message: fmt.Sprintf("number of games cannot be greater than %d", MaxNumGames)}
 	}
 
-	if len(dto.FixedNumbers) > *dto.NumEachGame {
+	if len(in.FixedNumbers) > in.NumEachGame {
 		return InvalidDTOError{Message: "amount of fixed numbers cannot be greater than picked numbers"}
 	}
 
-	r := Games[*dto.GameType]
-
-	if !IsNumEachValid(*dto.NumEachGame, *dto.GameType) {
+	if !IsNumEachValid(in.NumEachGame, in.GameType) {
 		return InvalidDTOError{Message: "amount of picked numbers should be within a valid range"}
 	}
 
-	if !isValidNumbers(r, dto.FixedNumbers) {
+	if !isValidNumbers(r, in.FixedNumbers) {
 		return InvalidDTOError{Message: "some fixed numbers are invalid -- choose numbers within a valid range"}
 	}
 
-	if !isValidNumbers(r, dto.FavoredNumbers) {
+	if !isValidNumbers(r, in.FavoredNumbers) {
 		return InvalidDTOError{Message: "some favored numbers are invalid -- choose numbers within a valid range"}
 	}
 
-	if !isValidNumbers(r, dto.DisfavoredNumbers) {
+	if !isValidNumbers(r, in.DisfavoredNumbers) {
 		return InvalidDTOError{Message: "some disfavored numbers are invalid -- choose numbers within a valid range"}
 	}
 
-	if !isValidNumbers(r, dto.ExcludedNumbers) {
+	if !isValidNumbers(r, in.ExcludedNumbers) {
 		return InvalidDTOError{Message: "some excluded numbers are invalid -- choose numbers within a valid range"}
 	}
 
 	// Must run before the counts below, which assume every listed number is distinct.
-	if err := validateWeightedIntersection(dto.FixedNumbers, dto.ExcludedNumbers, dto.FavoredNumbers, dto.DisfavoredNumbers); err != nil {
+	if err := validateWeightedIntersection(in.FixedNumbers, in.ExcludedNumbers, in.FavoredNumbers, in.DisfavoredNumbers); err != nil {
 		return err
 	}
 
-	available := r.Size() - len(dto.FixedNumbers) - len(dto.ExcludedNumbers)
-	need := *dto.NumEachGame - len(dto.FixedNumbers)
+	available := r.Size() - len(in.FixedNumbers) - len(in.ExcludedNumbers)
+	need := in.NumEachGame - len(in.FixedNumbers)
 	if available < need {
 		return InvalidDTOError{Message: "too many excluded numbers -- not enough numbers left to fill a game"}
 	}
 
-	if !isValidNumGames(int64(*dto.NumGames), available, need) {
+	if !isValidNumGames(int64(in.NumGames), available, need) {
 		return InvalidDTOError{Message: "number of games is invalid -- not enough distinct games exist with the given fixed and excluded numbers"}
 	}
 

@@ -11,7 +11,7 @@ func BenchmarkGenerateLottoCombination(b *testing.B) {
 	for name, in := range cases {
 		b.Run(name, func(b *testing.B) {
 			for i := 0; i < b.N; i++ {
-				if _, err := NewGameGenerator(in, nil).GenerateLottoCombination(); err != nil {
+				if _, err := mustNewGenerator(b, in, nil).GenerateLottoCombination(); err != nil {
 					b.Fatal(err)
 				}
 			}

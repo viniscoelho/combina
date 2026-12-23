@@ -14,7 +14,7 @@ import "math/rand"
 // (Lotomania) and need ≤ 50.
 //
 // Assumes len(candidates) >= need and all weights > 0.
-func weightedSample(candidates []int, weights []int, need int) []int {
+func weightedSample(rng *rand.Rand, candidates []int, weights []int, need int) []int {
 	pool := make([]int, len(candidates))
 	copy(pool, candidates)
 	w := make([]int, len(weights))
@@ -27,7 +27,7 @@ func weightedSample(candidates []int, weights []int, need int) []int {
 	}
 
 	for len(result) < need {
-		r := rand.Intn(total)
+		r := rng.Intn(total)
 		for i := range pool {
 			r -= w[i]
 			if r < 0 {

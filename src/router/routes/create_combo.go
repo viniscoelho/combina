@@ -55,7 +55,13 @@ func (h createCombo) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	gen := types.NewGameGenerator(lottoInput, nil)
+	gen, err := types.NewGameGenerator(lottoInput, nil)
+	if err != nil {
+		log.Printf("validation error: %s", err)
+		rw.WriteHeader(http.StatusBadRequest)
+		rw.Write([]byte(err.Error()))
+		return
+	}
 
 	lotto, err := gen.GenerateLottoCombination()
 	if err != nil {

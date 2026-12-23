@@ -29,7 +29,7 @@ func (k gameKey) subsetOf(other gameKey) bool {
 //     generated (a shorter existing game can never contain the new one).
 //
 // Games must not contain repeated numbers, since the bitmask would collapse
-// them; generated games never do and seeded games are validated beforehand.
+// them; generated games never do and NewGameGenerator validates seeded ones.
 type dedupIndex struct {
 	generated   map[gameKey]bool
 	supersets   []gameKey

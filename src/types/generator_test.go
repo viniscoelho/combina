@@ -5,7 +5,6 @@ import (
 	"log"
 	"testing"
 
-	"combina/src/types/ds"
 	"github.com/stretchr/testify/require"
 )
 
@@ -33,7 +32,7 @@ func TestGenerateValidGame_Favored_NoRepeatedNumbers(t *testing.T) {
 
 	for i := 0; i < maxRepetitions; i++ {
 		counter := make(map[int]bool)
-		gen := NewGameGenerator(input, nil)
+		gen := mustNewGenerator(t, input, nil)
 		game, err := gen.GenerateValidGame()
 		r.NoError(err)
 
@@ -58,7 +57,7 @@ func TestGenerateLottoCombination_Favored(t *testing.T) {
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	gen := NewGameGenerator(input, nil)
+	gen := mustNewGenerator(t, input, nil)
 	lotto, err := gen.GenerateLottoCombination()
 	r.NoError(err)
 	r.Equal(*dto.NumGames, lotto.Numbers.Rows)
@@ -68,8 +67,6 @@ func TestGenerateLottoCombination_Favored(t *testing.T) {
 }
 
 func TestGenerateLottoCombination_Favored_PossibleEntries(t *testing.T) {
-	r := require.New(t)
-
 	cases := make([]testCases, 0)
 	for f := 0; f <= 4; f++ {
 		for ms := 0; ms <= 5-f; ms++ {
@@ -91,33 +88,26 @@ func TestGenerateLottoCombination_Favored_PossibleEntries(t *testing.T) {
 					result:   result,
 				}
 
-				s := ds.NewIntStackFromSlice(cur.result)
-				i, j := 0, 0
-				for !s.IsEmpty() && i < f {
-					value, err := s.Pop()
-					r.NoError(err)
-					cur.fixed[i] = value
-					i++
+				// Move the drawn numbers, last first, into fixed and then favored.
+				rest := cur.result
+				for i := 0; i < f && len(rest) > 0; i++ {
+					cur.fixed[i], rest = rest[len(rest)-1], rest[:len(rest)-1]
 				}
-
-				for !s.IsEmpty() && j < ms {
-					value, err := s.Pop()
-					r.NoError(err)
-					cur.favored[j] = value
-					j++
+				for j := 0; j < ms && len(rest) > 0; j++ {
+					cur.favored[j], rest = rest[len(rest)-1], rest[:len(rest)-1]
 				}
 				cases = append(cases, cur)
 			}
 		}
 	}
 	for _, tc := range cases {
-		r := require.New(t)
 		t.Run(tc.name, func(t *testing.T) {
+			r := require.New(t)
 			dto := newLottoInputDTO(tc.numGames, tc.numEach, tc.fixed, tc.favored, tc.gameType)
 			input, err := NewLottoInput(dto)
 			r.NoError(err)
 
-			gen := NewGameGenerator(input, nil)
+			gen := mustNewGenerator(t, input, nil)
 			lotto, err := gen.GenerateLottoCombination()
 			r.NoError(err)
 			ans, err := evaluateCombination(lotto, tc.result)
@@ -161,7 +151,7 @@ func TestGenerateLottoCombination_ClassRatios(t *testing.T) {
 		input, err := NewLottoInput(LottoInputDTO{NumGames: &numGames, NumEachGame: &numEach, GameType: &gameType, FavoredNumbers: favored, DisfavoredNumbers: disfavored})
 		r.NoError(err)
 
-		lotto, err := NewGameGenerator(input, nil).GenerateLottoCombination()
+		lotto, err := mustNewGenerator(t, input, nil).GenerateLottoCombination()
 		r.NoError(err)
 
 		count := make(map[int]int)
@@ -203,7 +193,7 @@ func TestGenerateValidGame_NoRepeatedNumbers(t *testing.T) {
 
 	for i := 0; i < maxRepetitions; i++ {
 		counter := make(map[int]bool)
-		gen := NewGameGenerator(input, nil)
+		gen := mustNewGenerator(t, input, nil)
 		game, err := gen.GenerateValidGame()
 		r.NoError(err)
 
@@ -228,7 +218,7 @@ func TestGenerateLottoCombination(t *testing.T) {
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	gen := NewGameGenerator(input, nil)
+	gen := mustNewGenerator(t, input, nil)
 	lotto, err := gen.GenerateLottoCombination()
 	r.NoError(err)
 	r.Equal(*dto.NumGames, lotto.Numbers.Rows)
@@ -238,8 +228,6 @@ func TestGenerateLottoCombination(t *testing.T) {
 }
 
 func TestGenerateLottoCombination_PossibleEntries(t *testing.T) {
-	r := require.New(t)
-
 	cases := make([]testCases, 0)
 	for f := 0; f <= 4; f++ {
 		for ng := 1; ng <= 5; ng++ {
@@ -259,25 +247,22 @@ func TestGenerateLottoCombination_PossibleEntries(t *testing.T) {
 				result:   result,
 			}
 
-			s := ds.NewIntStackFromSlice(cur.result)
-			i := 0
-			for !s.IsEmpty() && i < f {
-				value, err := s.Pop()
-				r.NoError(err)
-				cur.fixed[i] = value
-				i++
+			// Move the drawn numbers, last first, into fixed.
+			rest := cur.result
+			for i := 0; i < f && len(rest) > 0; i++ {
+				cur.fixed[i], rest = rest[len(rest)-1], rest[:len(rest)-1]
 			}
 			cases = append(cases, cur)
 		}
 	}
 	for _, tc := range cases {
-		r := require.New(t)
 		t.Run(tc.name, func(t *testing.T) {
+			r := require.New(t)
 			dto := newLottoInputDTO(tc.numGames, tc.numEach, tc.fixed, tc.favored, tc.gameType)
 			input, err := NewLottoInput(dto)
 			r.NoError(err)
 
-			gen := NewGameGenerator(input, nil)
+			gen := mustNewGenerator(t, input, nil)
 			lotto, err := gen.GenerateLottoCombination()
 			r.NoError(err)
 			ans, err := evaluateCombination(lotto, tc.result)
@@ -312,7 +297,7 @@ func TestGenerateLottoCombination_BalancedDistribution(t *testing.T) {
 				skip[n] = true
 			}
 			for run := 0; run < 20; run++ {
-				lotto, err := NewGameGenerator(in, nil).GenerateLottoCombination()
+				lotto, err := mustNewGenerator(t, in, nil).GenerateLottoCombination()
 				r.NoError(err)
 				r.Equal(in.NumGames, lotto.Numbers.Rows)
 
@@ -344,7 +329,7 @@ func TestGenerateLottoCombination_ClassRatios_ManyDisfavored(t *testing.T) {
 	in := LottoInput{NumGames: 2000, NumEachGame: 6, FavoredNumbers: favored, DisfavoredNumbers: disfavored, GameType: "Mega-Sena"}
 
 	for run := 0; run < 5; run++ {
-		lotto, err := NewGameGenerator(in, nil).GenerateLottoCombination()
+		lotto, err := mustNewGenerator(t, in, nil).GenerateLottoCombination()
 		r.NoError(err)
 
 		count := countPicks(lotto.Numbers.Combination)
@@ -366,7 +351,7 @@ func TestGenerateLottoCombination_FillsWholeSpaceWithFixed(t *testing.T) {
 	// 12 fixed numbers leave C(13,3) = 286 distinct Lotofacil games.
 	in := LottoInput{NumGames: 286, NumEachGame: 15, FixedNumbers: seq(1, 12), GameType: "Lotofacil"}
 	for run := 0; run < 20; run++ {
-		lotto, err := NewGameGenerator(in, nil).GenerateLottoCombination()
+		lotto, err := mustNewGenerator(t, in, nil).GenerateLottoCombination()
 		r.NoError(err)
 		r.Equal(286, lotto.Numbers.Rows)
 	}
@@ -387,8 +372,48 @@ func TestGenerateLottoCombination_FillsSpaceLeftBySeed(t *testing.T) {
 	}
 	in := LottoInput{NumGames: 286, NumEachGame: 15, FixedNumbers: seq(1, 12), GameType: "Lotofacil"}
 	for run := 0; run < 5; run++ {
-		lotto, err := NewGameGenerator(in, seed).GenerateLottoCombination()
+		lotto, err := mustNewGenerator(t, in, seed).GenerateLottoCombination()
 		r.NoError(err)
 		r.Equal(219, lotto.Numbers.Rows)
 	}
+}
+
+func TestNewGameGenerator_RejectsInvalidInput(t *testing.T) {
+	cases := map[string]struct {
+		input    LottoInput
+		existing [][]int
+	}{
+		"unknown game type":         {LottoInput{NumGames: 1, NumEachGame: 6, GameType: "Nope"}, nil},
+		"invalid amount per game":   {LottoInput{NumGames: 1, NumEachGame: 7, GameType: "Lotomania"}, nil},
+		"fixed number out of range": {LottoInput{NumGames: 1, NumEachGame: 6, FixedNumbers: []int{61}, GameType: "Mega-Sena"}, nil},
+		"too few numbers left":      {LottoInput{NumGames: 1, NumEachGame: 15, ExcludedNumbers: seq(1, 11), GameType: "Lotofacil"}, nil},
+		"seeded number out of range": {
+			LottoInput{NumGames: 1, NumEachGame: 6, GameType: "Mega-Sena"},
+			[][]int{{1, 2, 3, 4, 5, 200}},
+		},
+		"seeded number repeated": {
+			LottoInput{NumGames: 1, NumEachGame: 6, GameType: "Mega-Sena"},
+			[][]int{{1, 2, 3, 4, 5, 5}},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, err := NewGameGenerator(tc.input, tc.existing)
+			require.ErrorAs(t, err, &InvalidDTOError{})
+		})
+	}
+}
+
+func TestGenerateLottoCombination_SameSeedSameGames(t *testing.T) {
+	r := require.New(t)
+
+	in := LottoInput{NumGames: 50, NumEachGame: 6, FavoredNumbers: seq(1, 5), DisfavoredNumbers: seq(6, 10), GameType: "Mega-Sena"}
+	generate := func() [][]int {
+		g := mustNewGenerator(t, in, nil)
+		g.rng = testRand()
+		lotto, err := g.GenerateLottoCombination()
+		r.NoError(err)
+		return lotto.Numbers.Combination
+	}
+	r.Equal(generate(), generate())
 }

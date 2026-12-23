@@ -1,6 +1,7 @@
 package types
 
 import (
+	"math/rand"
 	"sort"
 	"time"
 
@@ -33,6 +34,8 @@ type gameGenerator struct {
 	gameType string
 	// An alias for the game set
 	alias string
+	// Source of randomness; tests swap it for a seeded one to get repeatable games
+	rng *rand.Rand
 }
 
 // NewGameGenerator creates a generator with adaptive inverse-frequency
@@ -43,13 +46,26 @@ type gameGenerator struct {
 //
 // existing pre-seeds the duplicate-check map so that games already known
 // (e.g. imported from a file) are never re-generated.
-func NewGameGenerator(input LottoInput, existing [][]int) *gameGenerator {
+//
+// The input and every seeded game are validated, so a generator can always
+// fill a game; InvalidDTOError is returned otherwise.
+func NewGameGenerator(input LottoInput, existing [][]int) (*gameGenerator, error) {
+	if err := validateInput(input); err != nil {
+		return nil, err
+	}
+	for _, game := range existing {
+		if !IsValidGame(input.GameType, game) {
+			return nil, InvalidDTOError{Message: "seeded games contain invalid games"}
+		}
+	}
+
 	g := gameGenerator{
 		fixedNumbers: make([]int, len(input.FixedNumbers)),
 		numGames:     input.NumGames,
 		numEachGame:  input.NumEachGame,
 		gameType:     input.GameType,
 		alias:        input.Alias,
+		rng:          rand.New(rand.NewSource(time.Now().UnixNano())),
 	}
 	copy(g.fixedNumbers, input.FixedNumbers)
 
@@ -85,7 +101,7 @@ func NewGameGenerator(input LottoInput, existing [][]int) *gameGenerator {
 
 	g.dedup = newDedupIndex(existing, g.numEachGame)
 
-	return &g
+	return &g, nil
 }
 
 // GenerateCombination builds a candidate game using adaptive inverse-frequency
@@ -110,14 +126,11 @@ func NewGameGenerator(input LottoInput, existing [][]int) *gameGenerator {
 // only stay a constant number of picks ahead and their ratio would decay to 1.
 //
 // The ×100 scaling converts the float weight to an integer without losing
-// meaningful precision for the roulette-wheel sampler in weightedSample.
-//
-// Returns nil if the pool holds fewer numbers than needed to fill a game.
+// meaningful precision for the roulette-wheel sampler in weightedSample. The
+// smallest weight is 50 (a disfavored number at maxNorm); the floor of 1 only
+// guards the sampler, which needs positive weights, against future factors.
 func (g *gameGenerator) GenerateCombination() []int {
 	need := g.numEachGame - len(g.fixedNumbers)
-	if len(g.pool) < need {
-		return nil
-	}
 
 	norms := make([]float64, len(g.pool))
 	maxNorm := 0.0
@@ -130,10 +143,10 @@ func (g *gameGenerator) GenerateCombination() []int {
 
 	weights := make([]int, len(g.pool))
 	for i, n := range g.pool {
-		weights[i] = int((maxNorm - norms[i] + 1) * g.classFactor[n] * 100)
+		weights[i] = max(1, int((maxNorm-norms[i]+1)*g.classFactor[n]*100))
 	}
 
-	return weightedSample(g.pool, weights, need)
+	return weightedSample(g.rng, g.pool, weights, need)
 }
 
 // GenerateValidGame produces one unique game by repeatedly calling
@@ -149,10 +162,6 @@ func (g *gameGenerator) GenerateCombination() []int {
 func (g *gameGenerator) GenerateValidGame() ([]int, error) {
 	for attempt := 1; attempt <= maxGenerationAttempts; attempt++ {
 		numbers := g.GenerateCombination()
-		if numbers == nil {
-			break
-		}
-
 		candidate := append(numbers, g.fixedNumbers...)
 		sort.Ints(candidate)
 
