@@ -41,7 +41,8 @@ func TestGenerateLottoCombination_RG_SameGame(t *testing.T) {
 	r.NoError(err)
 
 	rgg := types.NewRandomGameGenerator(input, nil)
-	lotto := rgg.GenerateLottoCombination()
+	lotto, err := rgg.GenerateLottoCombination()
+	r.NoError(err)
 
 	lb, err := NewFakeLottoBacked()
 	r.NoError(err)

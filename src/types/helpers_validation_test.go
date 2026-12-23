@@ -98,50 +98,84 @@ func TestIsValidNumbers(t *testing.T) {
 
 func TestIsValidNumGames(t *testing.T) {
 	cases := []struct {
-		name       string
-		numGames   int64
-		maxRange   int
-		numEach    int
-		numFixed   int
-		want       bool
+		name      string
+		numGames  int64
+		available int
+		need      int
+		want      bool
 	}{
-		// r > 20 → always true (Lotomania path)
-		{"Lotomania r=50 always true", 1_000_000, 99, 50, 0, true},
-		{"r=21 always true", 1_000_000, 100, 21, 0, true},
+		// Lotomania: C(100,50) is far beyond int64, early return keeps it safe
+		{"Lotomania C(100,50) large request valid", 1_000_000, 100, 50, true},
+		{"C(100,21) large request valid", 1_000_000, 100, 21, true},
+
+		// Lotomania with 50 excluded leaves exactly one game: C(50,50)=1
+		{"Lotomania 50 excluded C(50,50)=1 valid", 1, 50, 50, true},
+		{"Lotomania 50 excluded C(50,50)=1 exceeds invalid", 2, 50, 50, false},
 
 		// small combinatorial space: C(5,3)=10
-		{"C(5,3) numGames=1 valid", 1, 5, 3, 0, true},
-		{"C(5,3) numGames=10 at boundary valid", 10, 5, 3, 0, true},
-		{"C(5,3) numGames=11 exceeds invalid", 11, 5, 3, 0, false},
+		{"C(5,3) numGames=1 valid", 1, 5, 3, true},
+		{"C(5,3) numGames=10 at boundary valid", 10, 5, 3, true},
+		{"C(5,3) numGames=11 exceeds invalid", 11, 5, 3, false},
 
 		// C(6,3)=20
-		{"C(6,3) numGames=20 at boundary valid", 20, 6, 3, 0, true},
-		{"C(6,3) numGames=21 exceeds invalid", 21, 6, 3, 0, false},
+		{"C(6,3) numGames=20 at boundary valid", 20, 6, 3, true},
+		{"C(6,3) numGames=21 exceeds invalid", 21, 6, 3, false},
+
+		// need=0 (every number fixed): exactly one game
+		{"need=0 one game valid", 1, 10, 0, true},
+		{"need=0 two games invalid", 2, 10, 0, false},
+
+		// need > available
+		{"need above available invalid", 1, 3, 4, false},
 
 		// Quina-Brasil: C(80,13)=1,646,492,110,120 — large but valid
-		{"Quina-Brasil numGames=2000 valid", 2000, 80, 13, 0, true},
-		{"Quina-Brasil numGames=1 valid", 1, 80, 13, 0, true},
+		{"Quina-Brasil numGames=2000 valid", 2000, 80, 13, true},
+		{"Quina-Brasil numGames=1 valid", 1, 80, 13, true},
 
-		// with fixed numbers: C(n-numFixed, r-numFixed)
-		// numFixed=1 → n=4, r=2, C(4,2)=6
-		{"C(5,3) numFixed=1 → C(4,2)=6 valid", 6, 5, 3, 1, true},
-		{"C(5,3) numFixed=1 → C(4,2)=6 invalid", 7, 5, 3, 1, false},
+		// Lotofacil with 8 excluded: C(17,15)=136
+		{"Lotofacil 8 excluded C(17,15)=136 at boundary valid", 136, 17, 15, true},
+		{"Lotofacil 8 excluded C(17,15)=136 exceeds invalid", 137, 17, 15, false},
 
 		// Mega-Sena: C(60,6)=50,063,860
-		{"Mega-Sena numGames=50000000 valid", 50_000_000, 60, 6, 0, true},
-		{"Mega-Sena numGames=50063860 at boundary valid", 50_063_860, 60, 6, 0, true},
-		{"Mega-Sena numGames=50063861 exceeds invalid", 50_063_861, 60, 6, 0, false},
+		{"Mega-Sena numGames=50000000 valid", 50_000_000, 60, 6, true},
+		{"Mega-Sena numGames=50063860 at boundary valid", 50_063_860, 60, 6, true},
+		{"Mega-Sena numGames=50063861 exceeds invalid", 50_063_861, 60, 6, false},
 
 		// Lotofacil: C(25,15)=3,268,760
-		{"Lotofacil numGames=3268760 at boundary valid", 3_268_760, 25, 15, 0, true},
-		{"Lotofacil numGames=3268761 exceeds invalid", 3_268_761, 25, 15, 0, false},
+		{"Lotofacil numGames=3268760 at boundary valid", 3_268_760, 25, 15, true},
+		{"Lotofacil numGames=3268761 exceeds invalid", 3_268_761, 25, 15, false},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			require.Equal(t, tc.want, isValidNumGames(tc.numGames, tc.maxRange, tc.numEach, tc.numFixed))
+			require.Equal(t, tc.want, isValidNumGames(tc.numGames, tc.available, tc.need))
 		})
 	}
+}
+
+func TestValidateInputDTO_ExcludedLimitsNumGames(t *testing.T) {
+	numEach, gameType := 15, "Lotofacil"
+	excluded := []int{1, 2, 3, 4, 5, 6, 7, 8}
+
+	for _, tc := range []struct {
+		numGames int
+		wantErr  bool
+	}{{136, false}, {137, true}} {
+		numGames := tc.numGames
+		_, err := NewLottoInput(LottoInputDTO{NumGames: &numGames, NumEachGame: &numEach, GameType: &gameType, ExcludedNumbers: excluded})
+		if tc.wantErr {
+			require.ErrorAs(t, err, &InvalidDTOError{})
+		} else {
+			require.NoError(t, err)
+		}
+	}
+}
+
+func TestValidateInputDTO_MaxNumGames(t *testing.T) {
+	numEach, gameType := 6, "Mega-Sena"
+	numGames := MaxNumGames + 1
+	_, err := NewLottoInput(LottoInputDTO{NumGames: &numGames, NumEachGame: &numEach, GameType: &gameType})
+	require.ErrorAs(t, err, &InvalidDTOError{})
 }
 
 func TestValidateIntersection(t *testing.T) {

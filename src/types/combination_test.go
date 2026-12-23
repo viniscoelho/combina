@@ -139,7 +139,8 @@ func TestFY_GenerateCombination_FavoredAppearsMoreThanNeutral(t *testing.T) {
 	r.NoError(err)
 
 	fy := NewWeightedGenerator(input, nil)
-	lotto := fy.GenerateLottoCombination()
+	lotto, err := fy.GenerateLottoCombination()
+	r.NoError(err)
 
 	freq := map[int]int{}
 	for _, game := range lotto.Numbers.Combination {
@@ -188,7 +189,8 @@ func TestFY_GenerateCombination_NeutralNumbersEvenDistribution(t *testing.T) {
 	r.NoError(err)
 
 	fy := NewWeightedGenerator(input, nil)
-	lotto := fy.GenerateLottoCombination()
+	lotto, err := fy.GenerateLottoCombination()
+	r.NoError(err)
 
 	freq := map[int]int{}
 	for _, game := range lotto.Numbers.Combination {

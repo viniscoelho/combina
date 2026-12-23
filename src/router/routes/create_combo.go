@@ -62,7 +62,19 @@ func (h createCombo) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		rgg = types.NewRandomGameGenerator(lottoInput, nil)
 	}
 
-	lotto := rgg.GenerateLottoCombination()
+	lotto, err := rgg.GenerateLottoCombination()
+	if err != nil {
+		log.Printf("generation error: %s", err)
+		switch err.(type) {
+		case types.GenerationExhaustedError:
+			rw.WriteHeader(http.StatusBadRequest)
+			rw.Write([]byte(err.Error()))
+		default:
+			rw.WriteHeader(http.StatusInternalServerError)
+			rw.Write([]byte("internal server error"))
+		}
+		return
+	}
 	err = h.cb.AddCombination(lotto)
 	if err != nil {
 		log.Printf("An error occurred: %s", err)

@@ -153,15 +153,20 @@ func (rgg *randomGameGenerator) GenerateCombination() []int {
 // non-fixed number.
 //
 // If the available pool is exhausted (GenerateCombination returns nil), the
-// usage counters are reset via initialize() so generation can continue. This
-// avoids an infinite loop when numGames is close to the combinatorial maximum.
-func (rgg *randomGameGenerator) GenerateValidGame() []int {
+// usage counters are reset via initialize() so generation can continue.
+//
+// Duplicate rejections never touch the budgets, so when every unseen game
+// needs a number whose budget is spent the loop would spin forever; budgets
+// are therefore also reset every budgetResetInterval consecutive rejections.
+// After maxGenerationAttempts rejections it gives up with
+// GenerationExhaustedError — the remaining space is empty or too sparse.
+func (rgg *randomGameGenerator) GenerateValidGame() ([]int, error) {
 	fixed := make(map[int]bool, len(rgg.fixedNumbers))
 	for _, num := range rgg.fixedNumbers {
 		fixed[num] = true
 	}
 
-	for {
+	for attempt := 1; attempt <= maxGenerationAttempts; attempt++ {
 		numbers := rgg.GenerateCombination()
 		if numbers == nil {
 			// pool exhausted — reset usage counters and retry
@@ -178,6 +183,9 @@ func (rgg *randomGameGenerator) GenerateValidGame() []int {
 		})
 
 		if rgg.dedup.isDuplicate(numbers) {
+			if attempt%budgetResetInterval == 0 {
+				rgg.initialize()
+			}
 			continue
 		}
 		rgg.dedup.record(numbers)
@@ -189,16 +197,21 @@ func (rgg *randomGameGenerator) GenerateValidGame() []int {
 				rgg.picked[num]++
 			}
 		}
-		return numbers
+		return numbers, nil
 	}
+
+	return nil, GenerationExhaustedError{}
 }
 
 // GenerateLottoCombination generates all numGames combinations and packages
 // them into a Lotto value with a new UUID and the current timestamp.
-func (rgg *randomGameGenerator) GenerateLottoCombination() Lotto {
+func (rgg *randomGameGenerator) GenerateLottoCombination() (Lotto, error) {
 	combination := make([][]int, 0)
 	for i := 0; i < rgg.numGames; i++ {
-		numbers := rgg.GenerateValidGame()
+		numbers, err := rgg.GenerateValidGame()
+		if err != nil {
+			return Lotto{}, err
+		}
 		combination = append(combination, numbers)
 	}
 
@@ -215,5 +228,5 @@ func (rgg *randomGameGenerator) GenerateLottoCombination() Lotto {
 		GameType:  rgg.gameType,
 		CreatedOn: time.Now(),
 		Alias:     rgg.alias,
-	}
+	}, nil
 }

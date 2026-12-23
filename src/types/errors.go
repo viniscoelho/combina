@@ -33,3 +33,9 @@ type MissingFieldsError struct{}
 func (e MissingFieldsError) Error() string {
 	return "dto contains one or more missing fields"
 }
+
+type GenerationExhaustedError struct{}
+
+func (e GenerationExhaustedError) Error() string {
+	return "could not find enough distinct games -- reduce the number of games or relax the fixed/excluded numbers"
+}

@@ -92,7 +92,8 @@ func TestGenerator_NeverProducesSubsetOfExisting(t *testing.T) {
 	r.NoError(err)
 
 	rgg := NewRandomGameGenerator(input, existing)
-	lotto := rgg.GenerateLottoCombination()
+	lotto, err := rgg.GenerateLottoCombination()
+	r.NoError(err)
 
 	super := map[int]bool{}
 	for _, n := range existing[0] {
@@ -101,4 +102,36 @@ func TestGenerator_NeverProducesSubsetOfExisting(t *testing.T) {
 	for _, game := range lotto.Numbers.Combination {
 		r.False(isSubset(game, super), "generated game must not be a subset of existing longer game: %+v", game)
 	}
+}
+
+func TestGenerateLottoCombination_SeededSpaceExhausted(t *testing.T) {
+	r := require.New(t)
+
+	numGames, numEach, gameType := 2, 15, "Lotofacil"
+	excluded := []int{1, 2, 3, 4, 5, 6, 7, 8}
+	dto := LottoInputDTO{NumGames: &numGames, NumEachGame: &numEach, GameType: &gameType, ExcludedNumbers: excluded}
+	input, err := NewLottoInput(dto)
+	r.NoError(err)
+
+	// Only numbers 9..25 are left, so this single 17-number game contains every
+	// possible 15-number game and nothing new can ever be produced.
+	existing := [][]int{{9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25}}
+
+	_, err = NewRandomGameGenerator(input, existing).GenerateLottoCombination()
+	r.ErrorAs(err, &GenerationExhaustedError{})
+}
+
+func TestGenerateLottoCombination_FillsWholeSpace(t *testing.T) {
+	r := require.New(t)
+
+	// C(17,15) = 136: asking for every possible game must terminate and succeed.
+	numGames, numEach, gameType := 136, 15, "Lotofacil"
+	excluded := []int{1, 2, 3, 4, 5, 6, 7, 8}
+	dto := LottoInputDTO{NumGames: &numGames, NumEachGame: &numEach, GameType: &gameType, ExcludedNumbers: excluded}
+	input, err := NewLottoInput(dto)
+	r.NoError(err)
+
+	lotto, err := NewRandomGameGenerator(input, nil).GenerateLottoCombination()
+	r.NoError(err)
+	r.Len(lotto.Numbers.Combination, numGames)
 }

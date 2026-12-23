@@ -94,7 +94,19 @@ func (h generateFrom) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	} else {
 		rgg = types.NewRandomGameGenerator(lottoInput, seed)
 	}
-	lotto := rgg.GenerateLottoCombination()
+	lotto, err := rgg.GenerateLottoCombination()
+	if err != nil {
+		log.Printf("generation error: %s", err)
+		switch err.(type) {
+		case types.GenerationExhaustedError:
+			rw.WriteHeader(http.StatusBadRequest)
+			rw.Write([]byte(err.Error()))
+		default:
+			rw.WriteHeader(http.StatusInternalServerError)
+			rw.Write([]byte("internal server error"))
+		}
+		return
+	}
 
 	// Persisted set = imported (only if save_imported, default true) + carried
 	// (always) + newly generated. Order: imported, carried, generated.

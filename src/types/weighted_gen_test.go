@@ -34,7 +34,8 @@ func TestGenerateValidGame_MS_NoRepeatedNumbers(t *testing.T) {
 	for i := 0; i < maxRepetitions; i++ {
 		counter := make(map[int]bool)
 		rgg := NewWeightedGenerator(input, nil)
-		game := rgg.GenerateValidGame()
+		game, err := rgg.GenerateValidGame()
+		r.NoError(err)
 
 		for _, num := range game {
 			if _, ok := counter[num]; ok {
@@ -58,7 +59,8 @@ func TestGenerateLottoCombination_MS(t *testing.T) {
 	r.NoError(err)
 
 	rgg := NewWeightedGenerator(input, nil)
-	lotto := rgg.GenerateLottoCombination()
+	lotto, err := rgg.GenerateLottoCombination()
+	r.NoError(err)
 	r.Equal(*dto.NumGames, lotto.Numbers.Rows)
 	r.Equal(*dto.NumEachGame, lotto.Numbers.Columns)
 	r.Equal(*dto.GameType, lotto.GameType)
@@ -116,7 +118,8 @@ func TestGenerateLottoCombination_MS_PossibleEntries(t *testing.T) {
 			r.NoError(err)
 
 			rgg := NewWeightedGenerator(input, nil)
-			lotto := rgg.GenerateLottoCombination()
+			lotto, err := rgg.GenerateLottoCombination()
+			r.NoError(err)
 			ans, err := evaluateCombination(lotto, tc.result)
 			r.NoError(err)
 			log.Printf("num_games: %v -- results: %+v", tc.numGames, ans)

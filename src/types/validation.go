@@ -48,30 +48,27 @@ func isValidNumbers(r MinMaxRange, numbers []int) bool {
 	return true
 }
 
-// isValidNumGames validates if the number of games chosen is
-// possible to be generated. It follows the combination formula:
-// nCr = n!/r!(n-r)!
-// n = maxValue-numFixed, r = numEachGame-numFixed, c = n-r
-func isValidNumGames(numGames int64, maxRange, numEachGame, numFixed int) bool {
-	n, r := maxRange-numFixed, numEachGame-numFixed
-	// Skip combinatorial check for Lotomania (r > 20) — the number of valid
-	// games is always astronomically large. For r > 20 the nCr values exceed
-	// int64 range even with the interleaved-divide method.
-	if r > 20 {
-		return true
+// isValidNumGames reports whether numGames distinct games can be drawn when
+// need numbers are chosen per game out of available candidates, i.e. whether
+// numGames <= C(available, need).
+func isValidNumGames(numGames int64, available, need int) bool {
+	if need < 0 || need > available {
+		return false
+	}
+	if available-need < need {
+		need = available - need
 	}
 
-	// Compute C(n, r) using the multiplicative formula with interleaved division
-	// to avoid int64 overflow: C(n,r) = product_{i=1}^{r} (n-r+i)/i
-	// Each intermediate value is an integer because C(n,i) is always integer.
+	// Multiplicative formula with interleaved division: after step i, nCr holds
+	// C(available-need+i, i), which is an integer and never decreases. Returning
+	// as soon as it reaches numGames keeps the product below numGames*available,
+	// so int64 cannot overflow for any sane numGames.
 	nCr := int64(1)
-	for i := 1; i <= r; i++ {
-		nCr = nCr * int64(n-r+i) / int64(i)
+	for i := 1; i <= need; i++ {
 		if nCr >= numGames {
-			// partial product already at least as large as numGames;
-			// the final C(n,r) can only be larger, so the request is valid.
 			return true
 		}
+		nCr = nCr * int64(available-need+i) / int64(i)
 	}
 
 	return numGames <= nCr
@@ -118,6 +115,10 @@ func validateInputDTO(dto LottoInputDTO) error {
 		return InvalidDTOError{Message: "number of games should be greater than zero"}
 	}
 
+	if *dto.NumGames > MaxNumGames {
+		return InvalidDTOError{Message: fmt.Sprintf("number of games cannot be greater than %d", MaxNumGames)}
+	}
+
 	if len(dto.FixedNumbers) > *dto.NumEachGame {
 		return InvalidDTOError{Message: "amount of fixed numbers cannot be greater than picked numbers"}
 	}
@@ -153,8 +154,8 @@ func validateInputDTO(dto LottoInputDTO) error {
 		return InvalidDTOError{Message: "too many excluded numbers -- not enough numbers left to fill a game"}
 	}
 
-	if !isValidNumGames(int64(*dto.NumGames), r.Max, *dto.NumEachGame, len(dto.FixedNumbers)) {
-		return InvalidDTOError{Message: "number of games is invalid -- use another value or change the amount of fixed numbers"}
+	if !isValidNumGames(int64(*dto.NumGames), available, need) {
+		return InvalidDTOError{Message: "number of games is invalid -- not enough distinct games exist with the given fixed and excluded numbers"}
 	}
 
 	if err := validateWeightedIntersection(dto.FixedNumbers, dto.ExcludedNumbers, dto.FavoredNumbers, dto.DisfavoredNumbers); err != nil {
