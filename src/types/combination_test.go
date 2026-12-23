@@ -263,3 +263,19 @@ func TestFY_IsValidGame_ReturnsFalseWhenRepeatedNegative(t *testing.T) {
 
 	r.False(fy.isValidGame(numbers))
 }
+
+func TestGenerators_AllNumbersFixedOrExcluded(t *testing.T) {
+	r := require.New(t)
+
+	numGames, numEach, gameType := 1, 15, "Lotofacil"
+	fixed := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}
+	excluded := []int{16, 17, 18, 19, 20, 21, 22, 23, 24, 25}
+	input, err := NewLottoInput(LottoInputDTO{NumGames: &numGames, NumEachGame: &numEach, GameType: &gameType, FixedNumbers: fixed, ExcludedNumbers: excluded})
+	r.NoError(err)
+
+	for _, gen := range []GameGenerator{NewRandomGameGenerator(input, nil), NewWeightedGenerator(input, nil)} {
+		lotto, err := gen.GenerateLottoCombination()
+		r.NoError(err)
+		r.Equal([][]int{fixed}, lotto.Numbers.Combination)
+	}
+}

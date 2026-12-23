@@ -70,9 +70,13 @@ func NewWeightedGenerator(input LottoInput, existing [][]int) *weightedGenerator
 	maxRange := g.gameRange.Max
 
 	poolSize := maxRange - numFixed - numExcluded
-	g.maxUsage = ((g.numEachGame-numFixed)*g.numGames)/poolSize + 1
-	if ((g.numEachGame-numFixed)*g.numGames)%poolSize != 0 {
-		g.maxUsage++
+	// poolSize is 0 only when fixed+excluded cover the whole range, which
+	// validation allows solely when every slot is fixed (need == 0).
+	if poolSize > 0 {
+		g.maxUsage = ((g.numEachGame-numFixed)*g.numGames)/poolSize + 1
+		if ((g.numEachGame-numFixed)*g.numGames)%poolSize != 0 {
+			g.maxUsage++
+		}
 	}
 
 	g.gameType = input.GameType
