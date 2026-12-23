@@ -81,7 +81,8 @@ func NewRandomGameGenerator(input LottoInput, existing [][]int) *randomGameGener
 }
 
 // initialize (re-)fills the repeated map with the maximum allowed usage count
-// for every non-fixed number in the game range, and resets the picked counters.
+// for every non-fixed number in the game range. picked is deliberately kept so
+// the adaptive weighting keeps balancing across budget resets.
 // Called once at construction and again whenever the pool is exhausted mid-generation.
 func (rgg *randomGameGenerator) initialize() {
 	fixed := make(map[int]bool)
@@ -92,8 +93,6 @@ func (rgg *randomGameGenerator) initialize() {
 	for _, num := range rgg.excludedNumbers {
 		excluded[num] = true
 	}
-
-	rgg.picked = make(map[int]int)
 
 	minRange, maxRange := rgg.gameRange.Min, rgg.gameRange.Max
 	for num := minRange; num <= maxRange; num++ {

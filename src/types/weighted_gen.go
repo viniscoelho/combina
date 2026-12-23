@@ -88,14 +88,13 @@ func NewWeightedGenerator(input LottoInput, existing [][]int) *weightedGenerator
 	return &g
 }
 
-// initialize (re-)populates repeated, classFactor, and resets picked.
+// initialize (re-)populates repeated and classFactor.
 // Favored numbers receive 1.75× budget and classFactor, disfavored receive 0.5×,
 // and regular numbers receive exactly 1×. Fixed and excluded numbers are omitted.
 //
-// picked is reset so the adaptive weights start from a clean slate each cycle —
-// without the reset, all numbers would converge to the same pick count and the
-// adaptive weighting would flatten to near-uniform, losing the favored/disfavored
-// effect on the next cycle.
+// picked is deliberately kept: weights compare pick counts normalized by
+// classFactor, so carrying them over keeps both the balance among neutral
+// numbers and the favored/disfavored ratios intact across budget resets.
 //
 // Called once at construction and again if the pool is exhausted mid-generation.
 func (g *weightedGenerator) initialize() {
@@ -118,8 +117,6 @@ func (g *weightedGenerator) initialize() {
 	}
 
 	minRange, maxRange := g.gameRange.Min, g.gameRange.Max
-	g.picked = make(map[int]int)
-
 	for num := minRange; num <= maxRange; num++ {
 		if fixed[num] || excluded[num] {
 			continue
