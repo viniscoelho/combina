@@ -107,7 +107,7 @@ Content-Type: application/json
   "alias": "gerados"
 }
 ```
-Os jogos gerados não duplicam nenhum jogo em `existing_games`. Jogos inválidos em `existing_games` ou `carry_games` (quantidade de números não permitida, número fora do intervalo ou repetido) resultam em `400`. Retorna `201 Created` com o objeto `Lotto` completo acrescido de `requested`, `generated` e, quando aplicável, `warning`.
+Os jogos gerados não duplicam nenhum jogo em `existing_games`. Jogos repetidos entre `existing_games` e `carry_games` (mesmos números, em qualquer ordem) são salvos uma única vez. Jogos inválidos em `existing_games` ou `carry_games` (quantidade de números não permitida, número fora do intervalo ou repetido) resultam em `400`. Retorna `201 Created` com o objeto `Lotto` completo acrescido de `requested`, `generated` e, quando aplicável, `warning`.
 
 Se os dados informados não permitirem gerar todos os jogos distintos pedidos, os jogos que puderam ser gerados são salvos mesmo assim e a resposta indica `generated` menor que `requested`, com uma mensagem em `warning`. Se nenhum jogo puder ser gerado, retorna `400`. `num_games` é limitado a 10000.
 

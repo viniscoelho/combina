@@ -3,8 +3,10 @@ package routes
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
 	"testing"
 
 	"combina/src/storage"
@@ -99,5 +101,40 @@ func TestGenerateFrom_InvalidSeededGames(t *testing.T) {
 		rec := post(t, NewGenerateFromHandler(cb), `{`+lotofacil9to25+`,"num_games":1,`+seeds+`}`)
 		r.Equal(http.StatusBadRequest, rec.Code)
 		r.Equal(want, rec.Body.String())
+	}
+}
+
+func TestGenerateFrom_SavedSetHasNoDuplicateGames(t *testing.T) {
+	game := `[9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]`
+	reversed := `[23,22,21,20,19,18,17,16,15,14,13,12,11,10,9]`
+	cases := map[string]string{
+		"repeated in existing_games":         `"existing_games":[` + game + `,` + reversed + `]`,
+		"repeated in carry_games":            `"existing_games":[],"carry_games":[` + game + `,` + reversed + `]`,
+		"in both existing and carry_games":   `"existing_games":[` + game + `],"carry_games":[` + reversed + `]`,
+		"repeated carry, imported not saved": `"existing_games":[` + game + `],"carry_games":[` + game + `,` + reversed + `],"save_imported":false`,
+	}
+	for name, seeds := range cases {
+		t.Run(name, func(t *testing.T) {
+			r := require.New(t)
+			cb, err := storage.NewFakeLottoBacked()
+			r.NoError(err)
+
+			rec := post(t, NewGenerateFromHandler(cb), `{`+lotofacil9to25+`,"num_games":3,`+seeds+`}`)
+			r.Equal(http.StatusCreated, rec.Code)
+
+			resp := decode(t, rec)
+			r.Equal(3, resp.Generated)
+			r.Len(resp.Numbers.Combination, 1+3, "the repeated game is saved once, along with the generated ones")
+			r.Equal(len(resp.Numbers.Combination), resp.Numbers.Rows)
+
+			seen := make(map[string]bool)
+			for _, g := range resp.Numbers.Combination {
+				sorted := append([]int(nil), g...)
+				sort.Ints(sorted)
+				key := fmt.Sprint(sorted)
+				r.False(seen[key], "game %v saved more than once in %v", g, resp.Numbers.Combination)
+				seen[key] = true
+			}
+		})
 	}
 }

@@ -234,6 +234,14 @@
       });
     });
 
+    function countDistinctGames(games) {
+      var seen = {};
+      games.forEach(function (g) {
+        seen[g.slice().sort(function (a, b) { return a - b; }).join(',')] = true;
+      });
+      return Object.keys(seen).length;
+    }
+
     function parseNumberList(raw) {
       if (!raw) return [];
       return raw.split(/[\s,;]+/)
@@ -306,7 +314,13 @@
 
           var msg = fresh.length + ' jogo(s) gerado(s) e salvo(s).';
           if (saveImported) {
-            msg += ' Jogo salvo com ' + loadedGames.length + ' importado(s) + ' + generatedGames.length + ' gerado(s).';
+            // The server saves repeated imported games once, so count them the same way.
+            var importedSaved = countDistinctGames(loadedGames);
+            var repeated = loadedGames.length - importedSaved;
+            msg += ' Jogo salvo com ' + importedSaved + ' importado(s) + ' + generatedGames.length + ' gerado(s).';
+            if (repeated > 0) {
+              msg += ' ' + repeated + ' cópia(s) repetida(s) de jogos importados não foram salvas.';
+            }
           } else {
             msg += ' ' + loadedGames.length + ' jogo(s) importado(s) NÃO foram salvos.';
           }

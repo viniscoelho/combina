@@ -2,9 +2,11 @@ package routes
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"sort"
 
 	"combina/src/types"
 )
@@ -123,14 +125,25 @@ func (h generateFrom) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	}
 
 	// Persisted set = imported (only if save_imported, default true) + carried
-	// (always) + newly generated. Order: imported, carried, generated.
+	// (always) + newly generated. Order: imported, carried, generated. Exact
+	// repeats among imported and carried games (ignoring order) are saved once;
+	// generated games never repeat them.
 	generated := len(lotto.Numbers.Combination)
 	saveImported := dto.SaveImported == nil || *dto.SaveImported
 	saved := make([][]int, 0, len(seed)+len(lotto.Numbers.Combination))
-	if saveImported {
-		saved = append(saved, dto.ExistingGames...)
+	seen := make(map[string]bool, len(seed))
+	addUnique := func(games [][]int) {
+		for _, game := range games {
+			if key := sortedKey(game); !seen[key] {
+				seen[key] = true
+				saved = append(saved, game)
+			}
+		}
 	}
-	saved = append(saved, dto.CarryGames...)
+	if saveImported {
+		addUnique(dto.ExistingGames)
+	}
+	addUnique(dto.CarryGames)
 	saved = append(saved, lotto.Numbers.Combination...)
 	lotto.Numbers.Combination = saved
 	lotto.Numbers.Rows = len(saved)
@@ -162,4 +175,10 @@ func (h generateFrom) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	rw.Header().Add("Location", lotto.ID)
 	rw.WriteHeader(http.StatusCreated)
 	rw.Write(content)
+}
+
+func sortedKey(game []int) string {
+	sorted := append([]int(nil), game...)
+	sort.Ints(sorted)
+	return fmt.Sprint(sorted)
 }
