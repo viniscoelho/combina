@@ -121,6 +121,10 @@ func TestIsValidNumGames(t *testing.T) {
 		{"C(6,3) numGames=20 at boundary valid", 20, 6, 3, true},
 		{"C(6,3) numGames=21 exceeds invalid", 21, 6, 3, false},
 
+		// fixed numbers shrink both sides: C(5,3) with 1 fixed is C(4,2)=6
+		{"C(5,3) numFixed=1 → C(4,2)=6 valid", 6, 4, 2, true},
+		{"C(5,3) numFixed=1 → C(4,2)=6 invalid", 7, 4, 2, false},
+
 		// need=0 (every number fixed): exactly one game
 		{"need=0 one game valid", 1, 10, 0, true},
 		{"need=0 two games invalid", 2, 10, 0, false},
@@ -163,6 +167,25 @@ func TestValidateInputDTO_ExcludedLimitsNumGames(t *testing.T) {
 	}{{136, false}, {137, true}} {
 		numGames := tc.numGames
 		_, err := NewLottoInput(LottoInputDTO{NumGames: &numGames, NumEachGame: &numEach, GameType: &gameType, ExcludedNumbers: excluded})
+		if tc.wantErr {
+			require.ErrorAs(t, err, &InvalidDTOError{})
+		} else {
+			require.NoError(t, err)
+		}
+	}
+}
+
+func TestValidateInputDTO_FixedLimitsNumGames(t *testing.T) {
+	numEach, gameType := 15, "Lotofacil"
+	fixed := seq(1, 14)
+
+	// 14 fixed leaves 11 candidates for the single open slot: C(11,1)=11
+	for _, tc := range []struct {
+		numGames int
+		wantErr  bool
+	}{{11, false}, {12, true}} {
+		numGames := tc.numGames
+		_, err := NewLottoInput(LottoInputDTO{NumGames: &numGames, NumEachGame: &numEach, GameType: &gameType, FixedNumbers: fixed})
 		if tc.wantErr {
 			require.ErrorAs(t, err, &InvalidDTOError{})
 		} else {
