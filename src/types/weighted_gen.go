@@ -195,21 +195,8 @@ func (g *weightedGenerator) GenerateCombination() []int {
 	return weightedSample(candidates, weight, need)
 }
 
-// isValidGame checks that every number in the candidate combination still has
-// remaining usage budget (repeated > 0). A combination that would exceed the
-// budget of any number is rejected so that no single number dominates the
-// full set of generated games.
-func (g *weightedGenerator) isValidGame(numbers []int) bool {
-	for _, num := range numbers {
-		if c := g.repeated[num]; c <= 0 {
-			return false
-		}
-	}
-	return true
-}
-
 // GenerateValidGame produces one unique game by repeatedly calling
-// GenerateCombination until a result passes isValidGame and has not been
+// GenerateCombination until a combination is found that has not been
 // generated before. It then appends fixed numbers, sorts, records the game in
 // the duplicate-check map, and decrements usage counters for non-fixed numbers.
 //
@@ -229,7 +216,7 @@ func (g *weightedGenerator) GenerateValidGame() ([]int, error) {
 
 	for attempt := 1; attempt <= maxGenerationAttempts; attempt++ {
 		numbers := g.GenerateCombination()
-		if numbers == nil || !g.isValidGame(numbers) {
+		if numbers == nil {
 			g.initialize()
 			continue
 		}

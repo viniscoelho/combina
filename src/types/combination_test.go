@@ -212,58 +212,6 @@ func TestFY_GenerateCombination_NeutralNumbersEvenDistribution(t *testing.T) {
 	r.LessOrEqual(spread, 10, "frequency spread %d (min=%d max=%d) should be ≤10", spread, min, max)
 }
 
-// ---- weightedGenerator.isValidGame ----
-
-func TestFY_IsValidGame_ReturnsTrueWhenAllRepeatedPositive(t *testing.T) {
-	r := require.New(t)
-
-	dto := newLottoInputDTO(10, 13, []int{13, 41, 60, 78}, []int{5, 7, 12, 21}, "Quina-Brasil")
-	input, err := NewLottoInput(dto)
-	r.NoError(err)
-
-	fy := NewWeightedGenerator(input, nil)
-	// All numbers in repeated have budget > 0 after initialize
-	numbers := []int{2, 4, 6, 8, 10}
-	for _, n := range numbers {
-		fy.repeated[n] = 3
-	}
-	r.True(fy.isValidGame(numbers))
-}
-
-func TestFY_IsValidGame_ReturnsFalseWhenAnyRepeatedZeroOrNegative(t *testing.T) {
-	r := require.New(t)
-
-	dto := newLottoInputDTO(10, 13, []int{13, 41, 60, 78}, []int{5, 7, 12, 21}, "Quina-Brasil")
-	input, err := NewLottoInput(dto)
-	r.NoError(err)
-
-	fy := NewWeightedGenerator(input, nil)
-	numbers := []int{2, 4, 6, 8, 10}
-	for _, n := range numbers {
-		fy.repeated[n] = 3
-	}
-	fy.repeated[6] = 0
-
-	r.False(fy.isValidGame(numbers))
-}
-
-func TestFY_IsValidGame_ReturnsFalseWhenRepeatedNegative(t *testing.T) {
-	r := require.New(t)
-
-	dto := newLottoInputDTO(10, 13, []int{13, 41, 60, 78}, []int{5, 7, 12, 21}, "Quina-Brasil")
-	input, err := NewLottoInput(dto)
-	r.NoError(err)
-
-	fy := NewWeightedGenerator(input, nil)
-	numbers := []int{2, 4, 6}
-	for _, n := range numbers {
-		fy.repeated[n] = 1
-	}
-	fy.repeated[4] = -1
-
-	r.False(fy.isValidGame(numbers))
-}
-
 func TestGenerators_AllNumbersFixedOrExcluded(t *testing.T) {
 	r := require.New(t)
 
