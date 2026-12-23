@@ -18,10 +18,11 @@ type gameGenerator struct {
 	dedup *dedupIndex
 	// Numbers that may be drawn: in range, neither fixed nor excluded
 	pool []int
-	// Per-number class factor: favored=1.75, disfavored=0.5, neutral=1.0
-	classFactor map[int]float64
-	// Counts how many times each number has been picked across all generated games
-	picked map[int]int
+	// Per-number class factor, indexed by number: favored=1.75,
+	// disfavored=0.5, neutral=1.0
+	classFactor []float64
+	// How many times each number has been picked so far, indexed by number
+	picked []int
 	// A slice having the fixed numbers
 	fixedNumbers []int
 	// Number of games (a.k.a. combinations) to be generated
@@ -44,8 +45,6 @@ type gameGenerator struct {
 // (e.g. imported from a file) are never re-generated.
 func NewGameGenerator(input LottoInput, existing [][]int) *gameGenerator {
 	g := gameGenerator{
-		classFactor:  make(map[int]float64),
-		picked:       make(map[int]int),
 		fixedNumbers: make([]int, len(input.FixedNumbers)),
 		numGames:     input.NumGames,
 		numEachGame:  input.NumEachGame,
@@ -70,6 +69,8 @@ func NewGameGenerator(input LottoInput, existing [][]int) *gameGenerator {
 	}
 
 	gameRange := Games[input.GameType]
+	g.classFactor = make([]float64, gameRange.Max+1)
+	g.picked = make([]int, gameRange.Max+1)
 	for num := gameRange.Min; num <= gameRange.Max; num++ {
 		if skip[num] {
 			continue
@@ -118,22 +119,21 @@ func (g *gameGenerator) GenerateCombination() []int {
 		return nil
 	}
 
-	norm := func(n int) float64 {
-		return float64(g.picked[n]) / g.classFactor[n]
-	}
-
+	norms := make([]float64, len(g.pool))
 	maxNorm := 0.0
-	for _, n := range g.pool {
-		if v := norm(n); v > maxNorm {
-			maxNorm = v
+	for i, n := range g.pool {
+		norms[i] = float64(g.picked[n]) / g.classFactor[n]
+		if norms[i] > maxNorm {
+			maxNorm = norms[i]
 		}
 	}
 
-	weight := func(n int) int {
-		return int((maxNorm - norm(n) + 1) * g.classFactor[n] * 100)
+	weights := make([]int, len(g.pool))
+	for i, n := range g.pool {
+		weights[i] = int((maxNorm - norms[i] + 1) * g.classFactor[n] * 100)
 	}
 
-	return weightedSample(g.pool, weight, need)
+	return weightedSample(g.pool, weights, need)
 }
 
 // GenerateValidGame produces one unique game by repeatedly calling

@@ -42,10 +42,10 @@ func TestWeightedSample_CorrectCountAndDistinct(t *testing.T) {
 	r := require.New(t)
 
 	candidates := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}
-	weight := func(n int) int { return 1 }
+	weights := []int{1, 1, 1, 1, 1, 1, 1, 1, 1, 1}
 
 	for i := 0; i < 200; i++ {
-		result := weightedSample(candidates, weight, 5)
+		result := weightedSample(candidates, weights, 5)
 		r.Equal(5, len(result))
 		seen := map[int]bool{}
 		for _, n := range result {
@@ -60,21 +60,36 @@ func TestWeightedSample_HigherWeightPickedMoreOften(t *testing.T) {
 
 	// number 1 has weight 100, all others weight 1 — 1 should dominate
 	candidates := []int{1, 2, 3, 4, 5}
-	weight := func(n int) int {
-		if n == 1 {
-			return 100
-		}
-		return 1
-	}
+	weights := []int{100, 1, 1, 1, 1}
 
 	count1 := 0
 	trials := 1000
 	for i := 0; i < trials; i++ {
-		result := weightedSample(candidates, weight, 1)
+		result := weightedSample(candidates, weights, 1)
 		if result[0] == 1 {
 			count1++
 		}
 	}
 	// number 1 has weight 100/(100+4) ≈ 96% chance; expect > 80%
 	r.Greater(count1, trials*80/100, "number 1 picked %d/%d times, expected >80%%", count1, trials)
+}
+
+func TestWeightedSample_WeightsFollowSwappedCandidates(t *testing.T) {
+	r := require.New(t)
+
+	// Picking removes a candidate by swapping the last one into its slot, so
+	// weights must move with their candidates for later draws to stay correct.
+	candidates := []int{1, 2, 3, 4}
+	weights := []int{1, 1, 10000, 10000}
+
+	heavyPair := 0
+	trials := 1000
+	for i := 0; i < trials; i++ {
+		result := weightedSample(candidates, weights, 2)
+		seen := map[int]bool{result[0]: true, result[1]: true}
+		if seen[3] && seen[4] {
+			heavyPair++
+		}
+	}
+	r.Greater(heavyPair, trials*95/100, "both heavy numbers should be drawn, got %d/%d", heavyPair, trials)
 }
