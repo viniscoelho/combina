@@ -14,7 +14,7 @@ func NewLottoInput(dto LottoInputDTO) (LottoInput, error) {
 		NumGames:          *dto.NumGames,
 		NumEachGame:       *dto.NumEachGame,
 		FixedNumbers:      dto.FixedNumbers,
-		FavoredNumbers: dto.FavoredNumbers,
+		FavoredNumbers:    dto.FavoredNumbers,
 		DisfavoredNumbers: dto.DisfavoredNumbers,
 		ExcludedNumbers:   dto.ExcludedNumbers,
 		GameType:          *dto.GameType,

@@ -10,13 +10,13 @@ import (
 )
 
 type testCases struct {
-	name       string
-	numGames   int
-	numEach    int
-	fixed      []int
-	favored []int
-	gameType   string
-	result     []int
+	name     string
+	numGames int
+	numEach  int
+	fixed    []int
+	favored  []int
+	gameType string
+	result   []int
 }
 
 func TestGenerateValidGame_Favored_NoRepeatedNumbers(t *testing.T) {
@@ -82,13 +82,13 @@ func TestGenerateLottoCombination_Favored_PossibleEntries(t *testing.T) {
 				result := []int{12, 25, 51, 60, 74}
 
 				cur := testCases{
-					name:       fmt.Sprintf("%v games -- %v fixed, %v favored", ng*numGames, f, ms),
-					numGames:   ng * numGames,
-					numEach:    numEach,
-					fixed:      fixed,
-					favored: favored,
-					gameType:   gameType,
-					result:     result,
+					name:     fmt.Sprintf("%v games -- %v fixed, %v favored", ng*numGames, f, ms),
+					numGames: ng * numGames,
+					numEach:  numEach,
+					fixed:    fixed,
+					favored:  favored,
+					gameType: gameType,
+					result:   result,
 				}
 
 				s := ds.NewIntStackFromSlice(cur.result)
@@ -250,13 +250,13 @@ func TestGenerateLottoCombination_PossibleEntries(t *testing.T) {
 			result := []int{12, 25, 51, 60, 74}
 
 			cur := testCases{
-				name:       fmt.Sprintf("%v games -- %v fixed", ng*numGames, f),
-				numGames:   ng * numGames,
-				numEach:    numEach,
-				fixed:      fixed,
-				favored: []int{},
-				gameType:   gameType,
-				result:     result,
+				name:     fmt.Sprintf("%v games -- %v fixed", ng*numGames, f),
+				numGames: ng * numGames,
+				numEach:  numEach,
+				fixed:    fixed,
+				favored:  []int{},
+				gameType: gameType,
+				result:   result,
 			}
 
 			s := ds.NewIntStackFromSlice(cur.result)

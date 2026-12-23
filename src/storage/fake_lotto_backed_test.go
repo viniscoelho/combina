@@ -10,13 +10,13 @@ import (
 
 func newLotto(id, gameType string, createdOn time.Time, combo [][]int) types.Lotto {
 	return types.Lotto{
-		ID:       id,
-		GameType: gameType,
+		ID:        id,
+		GameType:  gameType,
 		CreatedOn: createdOn,
 		Numbers: types.GameCombo{
 			Combination: combo,
 			Rows:        len(combo),
-			Columns:     func() int {
+			Columns: func() int {
 				if len(combo) > 0 {
 					return len(combo[0])
 				}

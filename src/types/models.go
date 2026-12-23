@@ -16,7 +16,7 @@ type LottoInput struct {
 	NumGames          int
 	NumEachGame       int
 	FixedNumbers      []int
-	FavoredNumbers []int
+	FavoredNumbers    []int
 	DisfavoredNumbers []int
 	ExcludedNumbers   []int
 	GameType          string

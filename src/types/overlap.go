@@ -14,11 +14,11 @@ const (
 
 // OverlapFinding records an overlap between two sets within a game.
 type OverlapFinding struct {
-	SetA           int             `json:"set_a"`           // 0-based index
-	SetB           int             `json:"set_b"`           // 0-based index
-	Relation       OverlapRelation `json:"relation"`
-	SharedNumbers  []int           `json:"shared_numbers"`
-	SharedCount    int             `json:"shared_count"`
+	SetA          int             `json:"set_a"` // 0-based index
+	SetB          int             `json:"set_b"` // 0-based index
+	Relation      OverlapRelation `json:"relation"`
+	SharedNumbers []int           `json:"shared_numbers"`
+	SharedCount   int             `json:"shared_count"`
 }
 
 // OverlapReport is the result of analysing all sets in a game.

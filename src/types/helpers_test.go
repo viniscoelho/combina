@@ -10,12 +10,12 @@ const maxRepetitions = 100000
 
 func newLottoInputDTO(numGames, numEachGame int, fixedNumbers, favoredNumbers []int, gameType string) LottoInputDTO {
 	dto := LottoInputDTO{
-		NumGames:          &numGames,
-		NumEachGame:       &numEachGame,
-		FixedNumbers:      make([]int, len(fixedNumbers)),
+		NumGames:       &numGames,
+		NumEachGame:    &numEachGame,
+		FixedNumbers:   make([]int, len(fixedNumbers)),
 		FavoredNumbers: make([]int, len(favoredNumbers)),
-		GameType:          &gameType,
-		Alias:             new(string),
+		GameType:       &gameType,
+		Alias:          new(string),
 	}
 
 	copy(dto.FixedNumbers, fixedNumbers)

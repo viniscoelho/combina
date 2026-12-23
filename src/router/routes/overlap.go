@@ -25,8 +25,8 @@ type addSetRequest struct {
 }
 
 type addSetResponse struct {
-	Overlap types.OverlapReport `json:"overlap"`
-	SetIndex int                `json:"set_index"`
+	Overlap  types.OverlapReport `json:"overlap"`
+	SetIndex int                 `json:"set_index"`
 }
 
 func (h addSetHandler) ServeHTTP(rw http.ResponseWriter, r *http.Request) {

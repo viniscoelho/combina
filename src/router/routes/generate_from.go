@@ -24,7 +24,7 @@ type generateFromDTO struct {
 	ExistingGames     [][]int `json:"existing_games"`
 	CarryGames        [][]int `json:"carry_games,omitempty"`
 	FixedNumbers      []int   `json:"fixed_numbers,omitempty"`
-	FavoredNumbers []int   `json:"favored,omitempty"`
+	FavoredNumbers    []int   `json:"favored,omitempty"`
 	DisfavoredNumbers []int   `json:"disfavored,omitempty"`
 	ExcludedNumbers   []int   `json:"excluded_numbers,omitempty"`
 	SaveImported      *bool   `json:"save_imported,omitempty"`
@@ -61,7 +61,7 @@ func (h generateFrom) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		NumGames:          dto.NumGames,
 		NumEachGame:       dto.NumEach,
 		FixedNumbers:      dto.FixedNumbers,
-		FavoredNumbers: dto.FavoredNumbers,
+		FavoredNumbers:    dto.FavoredNumbers,
 		DisfavoredNumbers: dto.DisfavoredNumbers,
 		ExcludedNumbers:   dto.ExcludedNumbers,
 		GameType:          dto.GameType,
