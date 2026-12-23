@@ -124,9 +124,6 @@ func validateInputDTO(dto LottoInputDTO) error {
 	}
 
 	r := Games[*dto.GameType]
-	if len(dto.FavoredNumbers) > r.Size()-len(dto.FixedNumbers) {
-		return InvalidDTOError{Message: "amount of favored numbers cannot be greater than remaining numbers"}
-	}
 
 	if !IsNumEachValid(*dto.NumEachGame, *dto.GameType) {
 		return InvalidDTOError{Message: "amount of picked numbers should be within a valid range"}
