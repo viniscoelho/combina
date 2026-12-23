@@ -32,16 +32,9 @@ func TestNeutral_GenerateCombination_ReturnsNilWhenPoolTooSmall(t *testing.T) {
 
 	gen := NewGameGenerator(input, nil)
 
-	// need = 13 - 4 = 9; zero out all but 8 entries so pool < need
+	// need = 13 - 4 = 9; keep only 8 numbers so pool < need
 	need := input.NumEachGame - len(input.FixedNumbers)
-	zeroed := 0
-	for k := range gen.repeated {
-		if len(gen.repeated)-zeroed <= need-1 {
-			break
-		}
-		gen.repeated[k] = 0
-		zeroed++
-	}
+	gen.pool = gen.pool[:need-1]
 
 	combo := gen.GenerateCombination()
 	r.Nil(combo)
@@ -93,16 +86,9 @@ func TestWeighted_GenerateCombination_ReturnsNilWhenPoolTooSmall(t *testing.T) {
 
 	gen := NewGameGenerator(input, nil)
 
-	// need = 13 - 4 = 9; zero out all but 8 entries so pool < need
+	// need = 13 - 4 = 9; keep only 8 numbers so pool < need
 	need := input.NumEachGame - len(input.FixedNumbers)
-	zeroed := 0
-	for k := range gen.repeated {
-		if len(gen.repeated)-zeroed <= need-1 {
-			break
-		}
-		gen.repeated[k] = 0
-		zeroed++
-	}
+	gen.pool = gen.pool[:need-1]
 
 	combo := gen.GenerateCombination()
 	r.Nil(combo)

@@ -286,3 +286,109 @@ func TestGenerateLottoCombination_PossibleEntries(t *testing.T) {
 		})
 	}
 }
+
+func countPicks(games [][]int) map[int]int {
+	count := make(map[int]int)
+	for _, game := range games {
+		for _, n := range game {
+			count[n]++
+		}
+	}
+	return count
+}
+
+func TestGenerateLottoCombination_BalancedDistribution(t *testing.T) {
+	cases := []LottoInput{
+		{NumGames: 1000, NumEachGame: 6, GameType: "Mega-Sena"},
+		{NumGames: 500, NumEachGame: 13, FixedNumbers: []int{1, 2, 3}, ExcludedNumbers: []int{4, 5}, GameType: "Quina-Brasil"},
+		{NumGames: 2000, NumEachGame: 15, GameType: "Lotofacil"},
+		{NumGames: 7, NumEachGame: 6, GameType: "Mega-Sena"},
+	}
+	for _, in := range cases {
+		t.Run(fmt.Sprintf("%s %d games", in.GameType, in.NumGames), func(t *testing.T) {
+			r := require.New(t)
+			skip := make(map[int]bool)
+			for _, n := range append(append([]int{}, in.FixedNumbers...), in.ExcludedNumbers...) {
+				skip[n] = true
+			}
+			for run := 0; run < 20; run++ {
+				lotto, err := NewGameGenerator(in, nil).GenerateLottoCombination()
+				r.NoError(err)
+				r.Equal(in.NumGames, lotto.Numbers.Rows)
+
+				count := countPicks(lotto.Numbers.Combination)
+				lo, hi := in.NumGames, 0
+				for n := Games[in.GameType].Min; n <= Games[in.GameType].Max; n++ {
+					if skip[n] {
+						continue
+					}
+					if count[n] < lo {
+						lo = count[n]
+					}
+					if count[n] > hi {
+						hi = count[n]
+					}
+				}
+				r.LessOrEqual(hi-lo, 15, "neutral numbers should be picked about equally often")
+			}
+		})
+	}
+}
+
+func TestGenerateLottoCombination_ClassRatios_ManyDisfavored(t *testing.T) {
+	r := require.New(t)
+
+	favored := seq(1, 10)
+	disfavored := seq(11, 50)
+	neutral := seq(51, 60)
+	in := LottoInput{NumGames: 2000, NumEachGame: 6, FavoredNumbers: favored, DisfavoredNumbers: disfavored, GameType: "Mega-Sena"}
+
+	for run := 0; run < 5; run++ {
+		lotto, err := NewGameGenerator(in, nil).GenerateLottoCombination()
+		r.NoError(err)
+
+		count := countPicks(lotto.Numbers.Combination)
+		avg := func(nums []int) float64 {
+			total := 0
+			for _, n := range nums {
+				total += count[n]
+			}
+			return float64(total) / float64(len(nums))
+		}
+		r.InDelta(1.75, avg(favored)/avg(neutral), 0.15, "favored/neutral ratio")
+		r.InDelta(0.5, avg(disfavored)/avg(neutral), 0.05, "disfavored/neutral ratio")
+	}
+}
+
+func TestGenerateLottoCombination_FillsWholeSpaceWithFixed(t *testing.T) {
+	r := require.New(t)
+
+	// 12 fixed numbers leave C(13,3) = 286 distinct Lotofacil games.
+	in := LottoInput{NumGames: 286, NumEachGame: 15, FixedNumbers: seq(1, 12), GameType: "Lotofacil"}
+	for run := 0; run < 20; run++ {
+		lotto, err := NewGameGenerator(in, nil).GenerateLottoCombination()
+		r.NoError(err)
+		r.Equal(286, lotto.Numbers.Rows)
+	}
+}
+
+func TestGenerateLottoCombination_FillsSpaceLeftBySeed(t *testing.T) {
+	r := require.New(t)
+
+	// Of the 286 games, the 16-number seeds block every game containing 13
+	// (C(12,2) = 66) and the exact seed blocks one more, leaving 219.
+	seed := [][]int{
+		append(seq(1, 12), 16, 17, 18),
+	}
+	for i := 14; i <= 25; i++ {
+		for j := i + 1; j <= 25; j++ {
+			seed = append(seed, append(seq(1, 13), i, j))
+		}
+	}
+	in := LottoInput{NumGames: 286, NumEachGame: 15, FixedNumbers: seq(1, 12), GameType: "Lotofacil"}
+	for run := 0; run < 5; run++ {
+		lotto, err := NewGameGenerator(in, seed).GenerateLottoCombination()
+		r.NoError(err)
+		r.Equal(219, lotto.Numbers.Rows)
+	}
+}

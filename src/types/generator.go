@@ -16,8 +16,8 @@ const (
 type gameGenerator struct {
 	// Rejects games that duplicate or are subsets of already-seen games
 	dedup *dedupIndex
-	// A map to count how many times a number has been used (decremented each pick)
-	repeated map[int]int
+	// Numbers that may be drawn: in range, neither fixed nor excluded
+	pool []int
 	// Per-number class factor: favored=1.75, disfavored=0.5, neutral=1.0
 	classFactor map[int]float64
 	// Counts how many times each number has been picked across all generated games
@@ -28,8 +28,6 @@ type gameGenerator struct {
 	numGames int
 	// Amount of numbers for each game
 	numEachGame int
-	// Maximum value allowed for each non-fixed number to be used
-	maxUsage int
 	// Game set kind, e.g., Quina, Lotofacil, ...
 	gameType string
 	// An alias for the game set
@@ -46,7 +44,6 @@ type gameGenerator struct {
 // (e.g. imported from a file) are never re-generated.
 func NewGameGenerator(input LottoInput, existing [][]int) *gameGenerator {
 	g := gameGenerator{
-		repeated:     make(map[int]int),
 		classFactor:  make(map[int]float64),
 		picked:       make(map[int]int),
 		fixedNumbers: make([]int, len(input.FixedNumbers)),
@@ -77,6 +74,7 @@ func NewGameGenerator(input LottoInput, existing [][]int) *gameGenerator {
 		if skip[num] {
 			continue
 		}
+		g.pool = append(g.pool, num)
 		if f, ok := factor[num]; ok {
 			g.classFactor[num] = f
 		} else {
@@ -84,39 +82,9 @@ func NewGameGenerator(input LottoInput, existing [][]int) *gameGenerator {
 		}
 	}
 
-	// maxUsage is the ceiling of (non-fixed slots needed across all games)
-	// divided by (non-fixed, non-excluded numbers available), plus one.
-	// poolSize is 0 only when fixed+excluded cover the whole range, which
-	// validation allows solely when every slot is fixed (need == 0).
-	slots := (g.numEachGame - len(g.fixedNumbers)) * g.numGames
-	if poolSize := len(g.classFactor); poolSize > 0 {
-		g.maxUsage = slots/poolSize + 1
-		if slots%poolSize != 0 {
-			g.maxUsage++
-		}
-	}
-
-	g.initialize()
-
 	g.dedup = newDedupIndex(existing, g.numEachGame)
 
 	return &g
-}
-
-// initialize (re-)fills the usage budget of every eligible number: maxUsage
-// plus a margin of 2 so numbers are not exhausted before the last games can be
-// assembled, scaled by the number's class factor.
-//
-// picked is deliberately kept: weights compare pick counts normalized by
-// classFactor, so carrying them over keeps both the balance among neutral
-// numbers and the favored/disfavored ratios intact across budget resets.
-//
-// Called once at construction and again if the pool is exhausted mid-generation.
-func (g *gameGenerator) initialize() {
-	budget := float64(g.maxUsage + 2)
-	for num, f := range g.classFactor {
-		g.repeated[num] = int(budget * f)
-	}
 }
 
 // GenerateCombination builds a candidate game using adaptive inverse-frequency
@@ -124,14 +92,13 @@ func (g *gameGenerator) initialize() {
 //
 // Pick counts are first normalized by the class factor, so a favored number
 // that has been picked 1.75 times as often as a neutral one counts as equally
-// used. For each eligible number n (not fixed, not excluded, budget > 0):
+// used. For each number n in the pool (not fixed, not excluded):
 //
 //	norm(n) = picked[n] / classFactor[n]
 //	weight  = int((maxNorm - norm(n) + 1) × classFactor[n] × 100)
 //
-// where maxNorm is the highest normalized count among eligible numbers this
-// call, and classFactor is 1.75 for favored, 0.5 for disfavored, 1.0 for
-// neutral.
+// where maxNorm is the highest normalized count in the pool, and classFactor
+// is 1.75 for favored, 0.5 for disfavored, 1.0 for neutral.
 //
 // The adaptive term steers picks toward numbers that lag behind their target
 // share, and because the target share is proportional to classFactor the
@@ -144,18 +111,10 @@ func (g *gameGenerator) initialize() {
 // The ×100 scaling converts the float weight to an integer without losing
 // meaningful precision for the roulette-wheel sampler in weightedSample.
 //
-// Returns nil if fewer eligible numbers remain than needed to fill a game.
+// Returns nil if the pool holds fewer numbers than needed to fill a game.
 func (g *gameGenerator) GenerateCombination() []int {
 	need := g.numEachGame - len(g.fixedNumbers)
-
-	candidates := make([]int, 0)
-	for num, budget := range g.repeated {
-		if budget > 0 {
-			candidates = append(candidates, num)
-		}
-	}
-
-	if len(candidates) < need {
+	if len(g.pool) < need {
 		return nil
 	}
 
@@ -164,7 +123,7 @@ func (g *gameGenerator) GenerateCombination() []int {
 	}
 
 	maxNorm := 0.0
-	for _, n := range candidates {
+	for _, n := range g.pool {
 		if v := norm(n); v > maxNorm {
 			maxNorm = v
 		}
@@ -174,59 +133,38 @@ func (g *gameGenerator) GenerateCombination() []int {
 		return int((maxNorm - norm(n) + 1) * g.classFactor[n] * 100)
 	}
 
-	return weightedSample(candidates, weight, need)
+	return weightedSample(g.pool, weight, need)
 }
 
 // GenerateValidGame produces one unique game by repeatedly calling
 // GenerateCombination until a combination is found that has not been
 // generated before. It then appends fixed numbers, sorts, records the game in
-// the duplicate-check map, and decrements usage counters for non-fixed numbers.
+// the duplicate-check map, and increments the pick counters of non-fixed
+// numbers.
 //
-// If GenerateCombination returns nil (pool exhausted), initialize() resets the
-// usage budgets before retrying.
-//
-// Duplicate rejections never touch the budgets, so when every unseen game
-// needs a number whose budget is spent the loop would spin forever; budgets
-// are therefore also reset every budgetResetInterval consecutive rejections.
-// After maxGenerationAttempts rejections it gives up with
-// GenerationExhaustedError — the remaining space is empty or too sparse.
+// Duplicate rejections leave the pick counters untouched, so every retry is an
+// independent draw from the same distribution. After maxGenerationAttempts
+// rejections it gives up with GenerationExhaustedError — the remaining space
+// is empty or too sparse.
 func (g *gameGenerator) GenerateValidGame() ([]int, error) {
-	fixed := make(map[int]bool, len(g.fixedNumbers))
-	for _, num := range g.fixedNumbers {
-		fixed[num] = true
-	}
-
 	for attempt := 1; attempt <= maxGenerationAttempts; attempt++ {
 		numbers := g.GenerateCombination()
 		if numbers == nil {
-			g.initialize()
+			break
+		}
+
+		candidate := append(numbers, g.fixedNumbers...)
+		sort.Ints(candidate)
+
+		if g.dedup.isDuplicate(candidate) {
 			continue
 		}
+		g.dedup.record(candidate)
 
-		// add the fixed numbers to the result
-		for _, num := range g.fixedNumbers {
-			numbers = append(numbers, num)
-		}
-		sort.Slice(numbers, func(i, j int) bool {
-			return numbers[i] < numbers[j]
-		})
-
-		if g.dedup.isDuplicate(numbers) {
-			if attempt%budgetResetInterval == 0 {
-				g.initialize()
-			}
-			continue
-		}
-		g.dedup.record(numbers)
-
-		// Decrement usage counters and increment picked only for non-fixed numbers.
 		for _, num := range numbers {
-			if !fixed[num] {
-				g.repeated[num]--
-				g.picked[num]++
-			}
+			g.picked[num]++
 		}
-		return numbers, nil
+		return candidate, nil
 	}
 
 	return nil, GenerationExhaustedError{}

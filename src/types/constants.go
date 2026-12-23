@@ -5,5 +5,4 @@ const (
 	MaxNumGames  = 10000
 
 	maxGenerationAttempts = 100000
-	budgetResetInterval   = 1000
 )
