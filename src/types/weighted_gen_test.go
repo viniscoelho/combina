@@ -149,3 +149,43 @@ func evaluateCombination(l Lotto, results []int) (map[int]int, error) {
 
 	return ans, nil
 }
+
+func TestGenerateLottoCombination_ClassRatios(t *testing.T) {
+	r := require.New(t)
+
+	numGames, numEach, gameType := 300, 6, "Mega-Sena"
+	favored := []int{1, 2, 3}
+	disfavored := []int{4, 5, 6}
+
+	for run := 0; run < 10; run++ {
+		input, err := NewLottoInput(LottoInputDTO{NumGames: &numGames, NumEachGame: &numEach, GameType: &gameType, FavoredNumbers: favored, DisfavoredNumbers: disfavored})
+		r.NoError(err)
+
+		lotto, err := NewWeightedGenerator(input, nil).GenerateLottoCombination()
+		r.NoError(err)
+
+		count := make(map[int]int)
+		for _, game := range lotto.Numbers.Combination {
+			for _, n := range game {
+				count[n]++
+			}
+		}
+
+		avg := func(nums []int) float64 {
+			total := 0
+			for _, n := range nums {
+				total += count[n]
+			}
+			return float64(total) / float64(len(nums))
+		}
+		neutral := make([]int, 0)
+		for n := 7; n <= Games[gameType].Max; n++ {
+			neutral = append(neutral, n)
+		}
+
+		favoredRatio := avg(favored) / avg(neutral)
+		disfavoredRatio := avg(disfavored) / avg(neutral)
+		r.InDelta(1.75, favoredRatio, 0.2, "favored/neutral ratio")
+		r.InDelta(0.5, disfavoredRatio, 0.1, "disfavored/neutral ratio")
+	}
+}

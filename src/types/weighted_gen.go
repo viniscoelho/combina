@@ -140,29 +140,27 @@ func (g *weightedGenerator) initialize() {
 // GenerateCombination builds a candidate game using adaptive inverse-frequency
 // weighting combined with per-class bias factors.
 //
-// For each eligible number n (not fixed, not excluded, budget > 0):
+// Pick counts are first normalized by the class factor, so a favored number
+// that has been picked 1.75 times as often as a neutral one counts as equally
+// used. For each eligible number n (not fixed, not excluded, budget > 0):
 //
-//	base     = maxPicked - picked[n] + 1
-//	weight   = int(base × classFactor[n] × 100)
+//	norm(n) = picked[n] / classFactor[n]
+//	weight  = int((maxNorm - norm(n) + 1) × classFactor[n] × 100)
 //
-// where maxPicked is the highest pick count among all eligible numbers this
+// where maxNorm is the highest normalized count among eligible numbers this
 // call, and classFactor is 1.75 for favored, 0.5 for disfavored, 1.0 for
 // neutral.
 //
-// The adaptive base ensures that a number already picked many times gets a
-// lower base weight than a number picked rarely, steering future picks toward
-// under-used numbers. This keeps neutral numbers balanced: in a batch of 150
-// Lotofácil games the most and least frequent neutral numbers differ by ~3
-// appearances rather than ~11 with plain uniform selection.
+// The adaptive term steers picks toward numbers that lag behind their target
+// share, and because the target share is proportional to classFactor the
+// counts converge to favored ≈ 1.75× and disfavored ≈ 0.5× the neutral count
+// (favored is capped below 1.75× when games cover most of the range, e.g.
+// Lotofácil, since a number cannot appear more than once per game). Without
+// the normalization the adaptive term cancels the bias: favored numbers would
+// only stay a constant number of picks ahead and their ratio would decay to 1.
 //
-// Favored and disfavored numbers intentionally break from that balance —
-// favored numbers appear roughly 1.75× more than neutral, disfavored roughly
-// 0.5×. The gap between the most and least frequent number across the whole
-// batch will therefore be large when favored/disfavored are set; that is
-// expected and desired.
-//
-// The ×100 scaling converts the float classFactor to an integer weight without
-// losing meaningful precision for the roulette-wheel sampler in weightedSample.
+// The ×100 scaling converts the float weight to an integer without losing
+// meaningful precision for the roulette-wheel sampler in weightedSample.
 //
 // Returns nil if fewer eligible numbers remain than needed to fill a game.
 func (g *weightedGenerator) GenerateCombination() []int {
@@ -179,16 +177,19 @@ func (g *weightedGenerator) GenerateCombination() []int {
 		return nil
 	}
 
-	maxPicked := 0
+	norm := func(n int) float64 {
+		return float64(g.picked[n]) / g.classFactor[n]
+	}
+
+	maxNorm := 0.0
 	for _, n := range candidates {
-		if g.picked[n] > maxPicked {
-			maxPicked = g.picked[n]
+		if v := norm(n); v > maxNorm {
+			maxNorm = v
 		}
 	}
 
 	weight := func(n int) int {
-		base := maxPicked - g.picked[n] + 1
-		return int(float64(base) * g.classFactor[n] * 100)
+		return int((maxNorm - norm(n) + 1) * g.classFactor[n] * 100)
 	}
 
 	return weightedSample(candidates, weight, need)
