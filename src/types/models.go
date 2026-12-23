@@ -7,6 +7,11 @@ type MinMaxRange struct {
 	Max int
 }
 
+// Size returns how many numbers the inclusive range [Min, Max] holds.
+func (r MinMaxRange) Size() int {
+	return r.Max - r.Min + 1
+}
+
 type LottoInput struct {
 	NumGames          int
 	NumEachGame       int

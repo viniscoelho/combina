@@ -55,13 +55,12 @@ func NewRandomGameGenerator(input LottoInput, existing [][]int) *randomGameGener
 	rgg.gameRange = Games[input.GameType]
 	numFixed := len(rgg.fixedNumbers)
 	numExcluded := len(rgg.excludedNumbers)
-	maxRange := rgg.gameRange.Max
 
 	// maxUsage is the ceiling of (non-fixed slots needed across all games)
 	// divided by (non-fixed, non-excluded numbers available). The +1 accounts for integer
 	// truncation, and the extra +2 added in initialize() provides a small
 	// buffer so the last games are not starved.
-	poolSize := maxRange - numFixed - numExcluded
+	poolSize := rgg.gameRange.Size() - numFixed - numExcluded
 	// poolSize is 0 only when fixed+excluded cover the whole range, which
 	// validation allows solely when every slot is fixed (need == 0).
 	if poolSize > 0 {

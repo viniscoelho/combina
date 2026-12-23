@@ -124,7 +124,7 @@ func validateInputDTO(dto LottoInputDTO) error {
 	}
 
 	r := Games[*dto.GameType]
-	if len(dto.FavoredNumbers) > r.Max-len(dto.FixedNumbers) {
+	if len(dto.FavoredNumbers) > r.Size()-len(dto.FixedNumbers) {
 		return InvalidDTOError{Message: "amount of favored numbers cannot be greater than remaining numbers"}
 	}
 
@@ -153,7 +153,7 @@ func validateInputDTO(dto LottoInputDTO) error {
 		return err
 	}
 
-	available := r.Max - r.Min + 1 - len(dto.FixedNumbers) - len(dto.ExcludedNumbers)
+	available := r.Size() - len(dto.FixedNumbers) - len(dto.ExcludedNumbers)
 	need := *dto.NumEachGame - len(dto.FixedNumbers)
 	if available < need {
 		return InvalidDTOError{Message: "too many excluded numbers -- not enough numbers left to fill a game"}

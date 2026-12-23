@@ -279,3 +279,10 @@ func TestGenerators_AllNumbersFixedOrExcluded(t *testing.T) {
 		r.Equal([][]int{fixed}, lotto.Numbers.Combination)
 	}
 }
+
+func TestMinMaxRange_Size(t *testing.T) {
+	r := require.New(t)
+	r.Equal(100, Games["Lotomania"].Size())
+	r.Equal(25, Games["Lotofacil"].Size())
+	r.Equal(60, Games["Mega-Sena"].Size())
+}
