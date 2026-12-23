@@ -88,13 +88,8 @@ func (h generateFrom) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	seed = append(seed, dto.ExistingGames...)
 	seed = append(seed, dto.CarryGames...)
 
-	var rgg types.GameGenerator
-	if len(lottoInput.FavoredNumbers) != 0 || len(lottoInput.DisfavoredNumbers) != 0 {
-		rgg = types.NewWeightedGenerator(lottoInput, seed)
-	} else {
-		rgg = types.NewRandomGameGenerator(lottoInput, seed)
-	}
-	lotto, err := rgg.GenerateLottoCombination()
+	gen := types.NewGameGenerator(lottoInput, seed)
+	lotto, err := gen.GenerateLottoCombination()
 	if err != nil {
 		log.Printf("generation error: %s", err)
 		switch err.(type) {

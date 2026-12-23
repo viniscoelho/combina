@@ -7,7 +7,13 @@ import (
 	"github.com/google/uuid"
 )
 
-type weightedGenerator struct {
+const (
+	favoredFactor    = 1.75
+	disfavoredFactor = 0.5
+	neutralFactor    = 1.0
+)
+
+type gameGenerator struct {
 	// Rejects games that duplicate or are subsets of already-seen games
 	dedup *dedupIndex
 	// A map to count how many times a number has been used (decremented each pick)
@@ -18,12 +24,6 @@ type weightedGenerator struct {
 	picked map[int]int
 	// A slice having the fixed numbers
 	fixedNumbers []int
-	// A slice having the favored numbers (boosted probability, 1.75x)
-	favoredNumbers []int
-	// A slice having the disfavored numbers (reduced probability, 0.5x)
-	disfavoredNumbers []int
-	// A slice having numbers that must never appear in any game
-	excludedNumbers []int
 	// Number of games (a.k.a. combinations) to be generated
 	numGames int
 	// Amount of numbers for each game
@@ -32,54 +32,69 @@ type weightedGenerator struct {
 	maxUsage int
 	// Game set kind, e.g., Quina, Lotofacil, ...
 	gameType string
-	// Minimum and maximum allowed values for a game, e.g, [1, 80]
-	gameRange MinMaxRange
 	// An alias for the game set
 	alias string
 }
 
-// NewWeightedGenerator creates a generator that applies per-number probability
-// weights: favored numbers get 1.75× base weight, disfavored get 0.5×, normal
-// numbers get 1×. Within each class, selection is adaptive: numbers picked less
-// often so far are preferred, so the full set converges to an even distribution.
-// Routing selects this generator when either favored or disfavored is non-empty.
+// NewGameGenerator creates a generator with adaptive inverse-frequency
+// selection: numbers picked less often so far are preferred, so the full set
+// converges toward an even distribution. Favored numbers are biased to appear
+// 1.75× as often as neutral ones and disfavored numbers 0.5×; with neither set
+// every number is neutral and the distribution is simply balanced.
 //
 // existing pre-seeds the duplicate-check map so that games already known
 // (e.g. imported from a file) are never re-generated.
-func NewWeightedGenerator(input LottoInput, existing [][]int) *weightedGenerator {
-	g := weightedGenerator{}
-
-	g.repeated = make(map[int]int)
-	g.classFactor = make(map[int]float64)
-	g.picked = make(map[int]int)
-	g.fixedNumbers = make([]int, len(input.FixedNumbers))
-	g.favoredNumbers = make([]int, len(input.FavoredNumbers))
-	g.disfavoredNumbers = make([]int, len(input.DisfavoredNumbers))
-	g.excludedNumbers = make([]int, len(input.ExcludedNumbers))
-
+func NewGameGenerator(input LottoInput, existing [][]int) *gameGenerator {
+	g := gameGenerator{
+		repeated:     make(map[int]int),
+		classFactor:  make(map[int]float64),
+		picked:       make(map[int]int),
+		fixedNumbers: make([]int, len(input.FixedNumbers)),
+		numGames:     input.NumGames,
+		numEachGame:  input.NumEachGame,
+		gameType:     input.GameType,
+		alias:        input.Alias,
+	}
 	copy(g.fixedNumbers, input.FixedNumbers)
-	copy(g.favoredNumbers, input.FavoredNumbers)
-	copy(g.disfavoredNumbers, input.DisfavoredNumbers)
-	copy(g.excludedNumbers, input.ExcludedNumbers)
 
-	g.numGames = input.NumGames
-	g.numEachGame = input.NumEachGame
-	g.gameRange = Games[input.GameType]
-	numFixed := len(g.fixedNumbers)
-	numExcluded := len(g.excludedNumbers)
+	skip := make(map[int]bool, len(input.FixedNumbers)+len(input.ExcludedNumbers))
+	for _, num := range input.FixedNumbers {
+		skip[num] = true
+	}
+	for _, num := range input.ExcludedNumbers {
+		skip[num] = true
+	}
+	factor := make(map[int]float64, len(input.FavoredNumbers)+len(input.DisfavoredNumbers))
+	for _, num := range input.FavoredNumbers {
+		factor[num] = favoredFactor
+	}
+	for _, num := range input.DisfavoredNumbers {
+		factor[num] = disfavoredFactor
+	}
 
-	poolSize := g.gameRange.Size() - numFixed - numExcluded
-	// poolSize is 0 only when fixed+excluded cover the whole range, which
-	// validation allows solely when every slot is fixed (need == 0).
-	if poolSize > 0 {
-		g.maxUsage = ((g.numEachGame-numFixed)*g.numGames)/poolSize + 1
-		if ((g.numEachGame-numFixed)*g.numGames)%poolSize != 0 {
-			g.maxUsage++
+	gameRange := Games[input.GameType]
+	for num := gameRange.Min; num <= gameRange.Max; num++ {
+		if skip[num] {
+			continue
+		}
+		if f, ok := factor[num]; ok {
+			g.classFactor[num] = f
+		} else {
+			g.classFactor[num] = neutralFactor
 		}
 	}
 
-	g.gameType = input.GameType
-	g.alias = input.Alias
+	// maxUsage is the ceiling of (non-fixed slots needed across all games)
+	// divided by (non-fixed, non-excluded numbers available), plus one.
+	// poolSize is 0 only when fixed+excluded cover the whole range, which
+	// validation allows solely when every slot is fixed (need == 0).
+	slots := (g.numEachGame - len(g.fixedNumbers)) * g.numGames
+	if poolSize := len(g.classFactor); poolSize > 0 {
+		g.maxUsage = slots/poolSize + 1
+		if slots%poolSize != 0 {
+			g.maxUsage++
+		}
+	}
 
 	g.initialize()
 
@@ -88,49 +103,19 @@ func NewWeightedGenerator(input LottoInput, existing [][]int) *weightedGenerator
 	return &g
 }
 
-// initialize (re-)populates repeated and classFactor.
-// Favored numbers receive 1.75× budget and classFactor, disfavored receive 0.5×,
-// and regular numbers receive exactly 1×. Fixed and excluded numbers are omitted.
+// initialize (re-)fills the usage budget of every eligible number: maxUsage
+// plus a margin of 2 so numbers are not exhausted before the last games can be
+// assembled, scaled by the number's class factor.
 //
 // picked is deliberately kept: weights compare pick counts normalized by
 // classFactor, so carrying them over keeps both the balance among neutral
 // numbers and the favored/disfavored ratios intact across budget resets.
 //
 // Called once at construction and again if the pool is exhausted mid-generation.
-func (g *weightedGenerator) initialize() {
-	fixed := make(map[int]bool)
-	favored := make(map[int]bool)
-	disfavored := make(map[int]bool)
-	excluded := make(map[int]bool)
-
-	for _, num := range g.fixedNumbers {
-		fixed[num] = true
-	}
-	for _, num := range g.favoredNumbers {
-		favored[num] = true
-	}
-	for _, num := range g.disfavoredNumbers {
-		disfavored[num] = true
-	}
-	for _, num := range g.excludedNumbers {
-		excluded[num] = true
-	}
-
-	minRange, maxRange := g.gameRange.Min, g.gameRange.Max
-	for num := minRange; num <= maxRange; num++ {
-		if fixed[num] || excluded[num] {
-			continue
-		}
-		if favored[num] {
-			g.repeated[num] = int(float64(g.maxUsage) * 1.75)
-			g.classFactor[num] = 1.75
-		} else if disfavored[num] {
-			g.repeated[num] = int(float64(g.maxUsage) * 0.5)
-			g.classFactor[num] = 0.5
-		} else {
-			g.repeated[num] = g.maxUsage
-			g.classFactor[num] = 1.0
-		}
+func (g *gameGenerator) initialize() {
+	budget := float64(g.maxUsage + 2)
+	for num, f := range g.classFactor {
+		g.repeated[num] = int(budget * f)
 	}
 }
 
@@ -160,7 +145,7 @@ func (g *weightedGenerator) initialize() {
 // meaningful precision for the roulette-wheel sampler in weightedSample.
 //
 // Returns nil if fewer eligible numbers remain than needed to fill a game.
-func (g *weightedGenerator) GenerateCombination() []int {
+func (g *gameGenerator) GenerateCombination() []int {
 	need := g.numEachGame - len(g.fixedNumbers)
 
 	candidates := make([]int, 0)
@@ -205,7 +190,7 @@ func (g *weightedGenerator) GenerateCombination() []int {
 // are therefore also reset every budgetResetInterval consecutive rejections.
 // After maxGenerationAttempts rejections it gives up with
 // GenerationExhaustedError — the remaining space is empty or too sparse.
-func (g *weightedGenerator) GenerateValidGame() ([]int, error) {
+func (g *gameGenerator) GenerateValidGame() ([]int, error) {
 	fixed := make(map[int]bool, len(g.fixedNumbers))
 	for _, num := range g.fixedNumbers {
 		fixed[num] = true
@@ -249,7 +234,7 @@ func (g *weightedGenerator) GenerateValidGame() ([]int, error) {
 
 // GenerateLottoCombination generates all numGames combinations and packages
 // them into a Lotto value with a new UUID and the current timestamp.
-func (g *weightedGenerator) GenerateLottoCombination() (Lotto, error) {
+func (g *gameGenerator) GenerateLottoCombination() (Lotto, error) {
 	combination := make([][]int, 0)
 	for i := 0; i < g.numGames; i++ {
 		numbers, err := g.GenerateValidGame()

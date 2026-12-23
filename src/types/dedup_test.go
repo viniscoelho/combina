@@ -91,7 +91,7 @@ func TestGenerator_NeverProducesSubsetOfExisting(t *testing.T) {
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	rgg := NewRandomGameGenerator(input, existing)
+	rgg := NewGameGenerator(input, existing)
 	lotto, err := rgg.GenerateLottoCombination()
 	r.NoError(err)
 
@@ -117,7 +117,7 @@ func TestGenerateLottoCombination_SeededSpaceExhausted(t *testing.T) {
 	// possible 15-number game and nothing new can ever be produced.
 	existing := [][]int{{9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25}}
 
-	_, err = NewRandomGameGenerator(input, existing).GenerateLottoCombination()
+	_, err = NewGameGenerator(input, existing).GenerateLottoCombination()
 	r.ErrorAs(err, &GenerationExhaustedError{})
 }
 
@@ -131,7 +131,7 @@ func TestGenerateLottoCombination_FillsWholeSpace(t *testing.T) {
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	lotto, err := NewRandomGameGenerator(input, nil).GenerateLottoCombination()
+	lotto, err := NewGameGenerator(input, nil).GenerateLottoCombination()
 	r.NoError(err)
 	r.Len(lotto.Numbers.Combination, numGames)
 }

@@ -6,16 +6,16 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// ---- randomGameGenerator.GenerateCombination ----
+// ---- gameGenerator.GenerateCombination (neutral) ----
 
-func TestRGG_GenerateCombination_CorrectLength(t *testing.T) {
+func TestNeutral_GenerateCombination_CorrectLength(t *testing.T) {
 	r := require.New(t)
 
 	dto := newLottoInputDTO(10, 13, []int{13, 41, 60, 78}, []int{}, "Quina-Brasil")
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	rgg := NewRandomGameGenerator(input, nil)
+	rgg := NewGameGenerator(input, nil)
 	combo := rgg.GenerateCombination()
 	r.NotNil(combo)
 
@@ -23,14 +23,14 @@ func TestRGG_GenerateCombination_CorrectLength(t *testing.T) {
 	r.Equal(need, len(combo))
 }
 
-func TestRGG_GenerateCombination_ReturnsNilWhenPoolTooSmall(t *testing.T) {
+func TestNeutral_GenerateCombination_ReturnsNilWhenPoolTooSmall(t *testing.T) {
 	r := require.New(t)
 
 	dto := newLottoInputDTO(10, 13, []int{13, 41, 60, 78}, []int{}, "Quina-Brasil")
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	rgg := NewRandomGameGenerator(input, nil)
+	rgg := NewGameGenerator(input, nil)
 
 	// need = 13 - 4 = 9; zero out all but 8 entries so pool < need
 	need := input.NumEachGame - len(input.FixedNumbers)
@@ -47,7 +47,7 @@ func TestRGG_GenerateCombination_ReturnsNilWhenPoolTooSmall(t *testing.T) {
 	r.Nil(combo)
 }
 
-func TestRGG_GenerateCombination_AllDistinct(t *testing.T) {
+func TestNeutral_GenerateCombination_AllDistinct(t *testing.T) {
 	r := require.New(t)
 
 	dto := newLottoInputDTO(10, 13, []int{13, 41, 60, 78}, []int{}, "Quina-Brasil")
@@ -55,7 +55,7 @@ func TestRGG_GenerateCombination_AllDistinct(t *testing.T) {
 	r.NoError(err)
 
 	for i := 0; i < 500; i++ {
-		rgg := NewRandomGameGenerator(input, nil)
+		rgg := NewGameGenerator(input, nil)
 		combo := rgg.GenerateCombination()
 		r.NotNil(combo)
 
@@ -67,16 +67,16 @@ func TestRGG_GenerateCombination_AllDistinct(t *testing.T) {
 	}
 }
 
-// ---- weightedGenerator.GenerateCombination ----
+// ---- gameGenerator.GenerateCombination (favored/disfavored) ----
 
-func TestFY_GenerateCombination_CorrectLength(t *testing.T) {
+func TestWeighted_GenerateCombination_CorrectLength(t *testing.T) {
 	r := require.New(t)
 
 	dto := newLottoInputDTO(10, 13, []int{13, 41, 60, 78}, []int{5, 7, 12, 21}, "Quina-Brasil")
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	fy := NewWeightedGenerator(input, nil)
+	fy := NewGameGenerator(input, nil)
 	combo := fy.GenerateCombination()
 	r.NotNil(combo)
 
@@ -84,14 +84,14 @@ func TestFY_GenerateCombination_CorrectLength(t *testing.T) {
 	r.Equal(need, len(combo))
 }
 
-func TestFY_GenerateCombination_ReturnsNilWhenPoolTooSmall(t *testing.T) {
+func TestWeighted_GenerateCombination_ReturnsNilWhenPoolTooSmall(t *testing.T) {
 	r := require.New(t)
 
 	dto := newLottoInputDTO(10, 13, []int{13, 41, 60, 78}, []int{5, 7, 12, 21}, "Quina-Brasil")
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	fy := NewWeightedGenerator(input, nil)
+	fy := NewGameGenerator(input, nil)
 
 	// need = 13 - 4 = 9; zero out all but 8 entries so pool < need
 	need := input.NumEachGame - len(input.FixedNumbers)
@@ -108,7 +108,7 @@ func TestFY_GenerateCombination_ReturnsNilWhenPoolTooSmall(t *testing.T) {
 	r.Nil(combo)
 }
 
-func TestFY_GenerateCombination_AllDistinct(t *testing.T) {
+func TestWeighted_GenerateCombination_AllDistinct(t *testing.T) {
 	r := require.New(t)
 
 	dto := newLottoInputDTO(10, 13, []int{13, 41, 60, 78}, []int{5, 7, 12, 21}, "Quina-Brasil")
@@ -116,7 +116,7 @@ func TestFY_GenerateCombination_AllDistinct(t *testing.T) {
 	r.NoError(err)
 
 	for i := 0; i < 500; i++ {
-		fy := NewWeightedGenerator(input, nil)
+		fy := NewGameGenerator(input, nil)
 		combo := fy.GenerateCombination()
 		r.NotNil(combo)
 
@@ -128,7 +128,7 @@ func TestFY_GenerateCombination_AllDistinct(t *testing.T) {
 	}
 }
 
-func TestFY_GenerateCombination_FavoredAppearsMoreThanNeutral(t *testing.T) {
+func TestWeighted_GenerateCombination_FavoredAppearsMoreThanNeutral(t *testing.T) {
 	r := require.New(t)
 
 	// favored=[2,4,6,8,10], neutral=rest; over many games favored should appear more
@@ -138,7 +138,7 @@ func TestFY_GenerateCombination_FavoredAppearsMoreThanNeutral(t *testing.T) {
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	fy := NewWeightedGenerator(input, nil)
+	fy := NewGameGenerator(input, nil)
 	lotto, err := fy.GenerateLottoCombination()
 	r.NoError(err)
 
@@ -180,7 +180,7 @@ func TestFY_GenerateCombination_FavoredAppearsMoreThanNeutral(t *testing.T) {
 	r.Greater(favoredAvg, neutralAvg, "favored avg %.1f should exceed neutral avg %.1f", favoredAvg, neutralAvg)
 }
 
-func TestFY_GenerateCombination_NeutralNumbersEvenDistribution(t *testing.T) {
+func TestWeighted_GenerateCombination_NeutralNumbersEvenDistribution(t *testing.T) {
 	r := require.New(t)
 
 	// no favored/disfavored — adaptive weighting should produce even spread
@@ -188,7 +188,7 @@ func TestFY_GenerateCombination_NeutralNumbersEvenDistribution(t *testing.T) {
 	input, err := NewLottoInput(dto)
 	r.NoError(err)
 
-	fy := NewWeightedGenerator(input, nil)
+	fy := NewGameGenerator(input, nil)
 	lotto, err := fy.GenerateLottoCombination()
 	r.NoError(err)
 
@@ -221,7 +221,7 @@ func TestGenerators_AllNumbersFixedOrExcluded(t *testing.T) {
 	input, err := NewLottoInput(LottoInputDTO{NumGames: &numGames, NumEachGame: &numEach, GameType: &gameType, FixedNumbers: fixed, ExcludedNumbers: excluded})
 	r.NoError(err)
 
-	for _, gen := range []GameGenerator{NewRandomGameGenerator(input, nil), NewWeightedGenerator(input, nil)} {
+	for _, gen := range []GameGenerator{NewGameGenerator(input, nil), NewGameGenerator(input, nil)} {
 		lotto, err := gen.GenerateLottoCombination()
 		r.NoError(err)
 		r.Equal([][]int{fixed}, lotto.Numbers.Combination)

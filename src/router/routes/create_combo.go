@@ -55,14 +55,9 @@ func (h createCombo) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var rgg types.GameGenerator
-	if len(lottoInput.FavoredNumbers) != 0 || len(lottoInput.DisfavoredNumbers) != 0 {
-		rgg = types.NewWeightedGenerator(lottoInput, nil)
-	} else {
-		rgg = types.NewRandomGameGenerator(lottoInput, nil)
-	}
+	gen := types.NewGameGenerator(lottoInput, nil)
 
-	lotto, err := rgg.GenerateLottoCombination()
+	lotto, err := gen.GenerateLottoCombination()
 	if err != nil {
 		log.Printf("generation error: %s", err)
 		switch err.(type) {
