@@ -23,7 +23,7 @@ docker compose up -d
 
 O app inicializa o banco automaticamente na primeira vez.
 
-Acesse a interface em `http://localhost:3000/combinar.html`.
+Acesse a interface em `http://localhost:3000/`.
 
 ## Executar localmente (sem Docker)
 
@@ -43,7 +43,7 @@ Acesse a interface em `http://localhost:3000/combinar.html`.
    go run src/main.go
    ```
 
-O servidor sobe na porta `3000`. A interface estará em `http://localhost:3000/combinar.html`.
+O servidor sobe na porta `3000`. A interface estará em `http://localhost:3000/`.
 
 
 

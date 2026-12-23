@@ -5,7 +5,7 @@ document.write(`
     </div>
     <table class='menu centered'>
       <tr>
-        <td><a href='combinar.html'>Gerar jogos</a></td>
+        <td><a href='./'>Gerar jogos</a></td>
         <td><a href='importar.html'>Importar jogos</a></td>
         <td><a href='listar.html'>Listar jogos</a></td>
         <td><a href='conferir.html'>Conferir jogos</a></td>
