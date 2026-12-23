@@ -234,3 +234,32 @@ func TestValidateIntersection(t *testing.T) {
 		})
 	}
 }
+
+func TestIsValidGame(t *testing.T) {
+	cases := []struct {
+		name     string
+		gameType string
+		nums     []int
+		want     bool
+	}{
+		{"valid Mega-Sena", "Mega-Sena", []int{1, 2, 3, 4, 5, 60}, true},
+		{"valid Lotomania with 0", "Lotomania", append([]int{0}, seq(1, 49)...), true},
+		{"unknown game type", "Nope", []int{1, 2, 3, 4, 5, 6}, false},
+		{"too few numbers", "Mega-Sena", []int{1, 2, 3, 4, 5}, false},
+		{"out of range", "Mega-Sena", []int{1, 2, 3, 4, 5, 61}, false},
+		{"repeated number", "Mega-Sena", []int{1, 2, 3, 4, 5, 5}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, IsValidGame(tc.gameType, tc.nums))
+		})
+	}
+}
+
+func seq(from, to int) []int {
+	out := make([]int, 0, to-from+1)
+	for n := from; n <= to; n++ {
+		out = append(out, n)
+	}
+	return out
+}

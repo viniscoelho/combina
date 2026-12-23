@@ -38,6 +38,23 @@ func IsNumEachValid(numEachGame int, gameType string) bool {
 	return false
 }
 
+// IsValidGame reports whether nums is a well-formed game of gameType: an
+// allowed amount of numbers, all within the game range and none repeated.
+func IsValidGame(gameType string, nums []int) bool {
+	r, ok := Games[gameType]
+	if !ok || !IsNumEachValid(len(nums), gameType) {
+		return false
+	}
+	seen := make(map[int]bool, len(nums))
+	for _, n := range nums {
+		if n < r.Min || n > r.Max || seen[n] {
+			return false
+		}
+		seen[n] = true
+	}
+	return true
+}
+
 func isValidNumbers(r MinMaxRange, numbers []int) bool {
 	minRange, maxRange := r.Min, r.Max
 	for _, num := range numbers {

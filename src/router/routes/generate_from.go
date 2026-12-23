@@ -82,6 +82,19 @@ func (h generateFrom) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	for _, list := range []struct {
+		name  string
+		games [][]int
+	}{{"existing_games", dto.ExistingGames}, {"carry_games", dto.CarryGames}} {
+		for _, game := range list.games {
+			if !types.IsValidGame(lottoInput.GameType, game) {
+				rw.WriteHeader(http.StatusBadRequest)
+				rw.Write([]byte(list.name + " contains invalid games"))
+				return
+			}
+		}
+	}
+
 	// Both imported (ExistingGames) and previously generated (CarryGames) games
 	// seed the dedup map so newly generated games never collide with either set.
 	seed := make([][]int, 0, len(dto.ExistingGames)+len(dto.CarryGames))

@@ -54,7 +54,6 @@ func (h importCombo) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	gameRange := types.Games[gameType]
 	var games [][]int
 	discarded := 0
 
@@ -75,28 +74,10 @@ func (h importCombo) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 				valid = false
 				break
 			}
-			if n < gameRange.Min || n > gameRange.Max {
-				valid = false
-				break
-			}
 			nums = append(nums, n)
 		}
 
-		if !valid || !types.IsNumEachValid(len(nums), gameType) {
-			discarded++
-			continue
-		}
-
-		// check for duplicate numbers within the game
-		seen := make(map[int]bool, len(nums))
-		for _, n := range nums {
-			if seen[n] {
-				valid = false
-				break
-			}
-			seen[n] = true
-		}
-		if !valid {
+		if !valid || !types.IsValidGame(gameType, nums) {
 			discarded++
 			continue
 		}
